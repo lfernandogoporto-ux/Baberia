@@ -5,7 +5,9 @@ import type { Appointment, CatalogItem, PayMethod, Profile, QueueEntry, Status }
 import { addDays, dayLabel, dayRange, mins, money, normPhone, time, todayStr } from '../../lib/format'
 import { Alert, Empty, Field, GroupError, Modal, Spinner, StatusBadge, useConfirm, useToast } from '../../components/ui'
 import { clean, fileImage, focusFirstError, isValid, number, phoneBO, type Errors } from '../../lib/validate'
-import { IconCalendar, IconChat, IconCheck, IconChevronLeft, IconChevronRight, IconPlus, IconQueue, IconX } from '../../components/icons'
+import { IconCalendar, IconChat, IconCheck, IconChevronLeft, IconChevronRight, IconClock, IconPlus, IconQueue, IconX } from '../../components/icons'
+import { MoveModal, StaffBookModal, reminderText } from './BookingTools'
+import { waLink } from '../../lib/share'
 
 const SELECT =
   'id,barber_id,client_id,photo_path,starts_at,ends_at,status,source,total_price,actual_started_at,clients(full_name,phone,no_shows,no_shows_forgiven),appointment_items(name,price,minutes),payments(id,appointment_id,amount,method,status,proof_path,created_at)'
@@ -23,6 +25,8 @@ export default function Agenda() {
   const [now, setNow] = useState(Date.now())
   const [walkIn, setWalkIn] = useState(false)
   const [finishing, setFinishing] = useState<Appointment | null>(null)
+  const [booking, setBooking] = useState(false)
+  const [moving, setMoving] = useState<Appointment | null>(null)
 
   useEffect(() => {
     void supabase.from('profiles').select('*').eq('is_barber', true).eq('active', true).order('full_name').then(({ data }) => {
@@ -44,7 +48,10 @@ export default function Agenda() {
   const load = useCallback(async () => {
     if (!barberId) return setItems([])
     const { from, to } = dayRange(date)
-    const { data, error } = await supabase.from('appointments').select(SELECT).eq('barber_id', barberId)
+    // "all": recepción ve el día de todo el equipo junto
+    let q = supabase.from('appointments').select(SELECT)
+    if (barberId !== 'all') q = q.eq('barber_id', barberId)
+    const { data, error } = await q
       .gte('starts_at', from).lt('starts_at', to).not('status', 'in', '(held,cancelled)').order('starts_at')
     if (error) {
       // Sin internet: se muestra lo último que se cargó en este celular
@@ -102,13 +109,17 @@ export default function Agenda() {
     <div className="page stack">
       <div className="row between">
         <h1>Agenda</h1>
-        {isToday && barberId && (
-          <button className="btn primary" onClick={() => setWalkIn(true)}><IconPlus size={20} />Atender ahora</button>
-        )}
+        <div className="row wrap" style={{ justifyContent: 'flex-end' }}>
+          <button className="btn" onClick={() => setBooking(true)}><IconClock size={20} />Agendar</button>
+          {isToday && barberId && (
+            <button className="btn primary" onClick={() => setWalkIn(true)}><IconPlus size={20} />Atender ahora</button>
+          )}
+        </div>
       </div>
 
       {isFrontDesk && barbers.length > 1 && (
         <div className="seg" role="tablist" aria-label="Barbero">
+          <button role="tab" aria-selected={barberId === 'all'} className="chip" onClick={() => setBarberId('all')}>Todo el equipo</button>
           {barbers.map((b) => (
             <button key={b.id} role="tab" aria-selected={b.id === barberId} className="chip" onClick={() => setBarberId(b.id)}>{b.full_name}</button>
           ))}
@@ -162,6 +173,29 @@ export default function Agenda() {
             {isToday ? 'Si llega alguien sin reserva, toca “Atender ahora”.' : 'Las reservas nuevas aparecen aquí al instante.'}
           </Empty>
         </div>
+      ) : barberId === 'all' ? (
+        <div className="team-day">
+          {barbers.map((b) => {
+            const mine = items.filter((a) => a.barber_id === b.id && a.status !== 'cancelled')
+            return (
+              <section key={b.id} className="team-col" aria-label={b.full_name}>
+                <button className="team-col-head" onClick={() => setBarberId(b.id)}>
+                  <b>{b.full_name.split(' ')[0]}</b><span className="muted small">{mine.length} {mine.length === 1 ? 'cita' : 'citas'}</span>
+                </button>
+                {mine.length === 0 ? <p className="muted small" style={{ padding: '8px 4px' }}>Sin citas</p> : mine.map((a) => (
+                  <button key={a.id} className={`team-card ${a.status}`} onClick={() => setBarberId(b.id)}>
+                    <span className="num team-time">{time(a.starts_at)}</span>
+                    <span className="grow" style={{ minWidth: 0 }}>
+                      <span className="title" style={{ display: 'block' }}>{a.clients?.full_name ?? 'Cliente'}</span>
+                      <span className="muted small">{a.appointment_items.map((i) => i.name).join(' + ')}</span>
+                    </span>
+                    <StatusBadge status={a.status} />
+                  </button>
+                ))}
+              </section>
+            )
+          })}
+        </div>
       ) : (
         <div className="timeline">
           {items.map((a) => {
@@ -184,9 +218,9 @@ export default function Agenda() {
                   </div>
                   <div className="row wrap" style={{ gap: 6 }}>
                     {a.source === 'walk_in' && <span className="badge">Sin reserva</span>}
-                    {a.clients?.phone && (
-                      <a className="badge teal" href={`https://wa.me/${a.clients.phone}`} target="_blank" rel="noreferrer"><IconChat size={14} />WhatsApp</a>
-                    )}
+                    {a.clients?.phone && ((a.status === 'pending' || a.status === 'confirmed')
+                      ? <a className="badge teal" href={waLink(a.clients.phone, reminderText(settings?.name ?? 'la barbería', a.clients.full_name, a.starts_at, barbers.find((b) => b.id === a.barber_id)?.full_name ?? '', a.id))} target="_blank" rel="noreferrer"><IconChat size={14} />Recordar por WhatsApp</a>
+                      : <a className="badge teal" href={waLink(a.clients.phone, '')} target="_blank" rel="noreferrer"><IconChat size={14} />WhatsApp</a>)}
                   </div>
                   {faltas >= threshold && <Alert tone="warn">Faltó {faltas} {faltas === 1 ? 'vez' : 'veces'} sin avisar.</Alert>}
                   {a.payments.some((p) => p.status === 'to_verify') && <Alert tone="info">Mandó un comprobante de pago. Revísalo en Pagos.</Alert>}
@@ -202,6 +236,7 @@ export default function Agenda() {
                       <>
                         <button className="btn small primary" onClick={() => void setStatus(a, 'in_progress')}>Empezar corte</button>
                         <button className="btn small" onClick={() => void setStatus(a, 'no_show', 'Marcado como no llegó')}>No llegó</button>
+                        <button className="btn small" onClick={() => setMoving(a)}>Cambiar hora</button>
                         <button className="btn small ghost danger" onClick={() => void ask({ title: '¿Cancelar esta cita?', body: 'El horario quedará libre para otro cliente.', ok: 'Sí, cancelar', danger: true }).then((y) => { if (y) void setStatus(a, 'cancelled', 'Cita cancelada') })}>Cancelar</button>
                       </>
                     )}
@@ -215,7 +250,12 @@ export default function Agenda() {
         </div>
       )}
 
-      {walkIn && <WalkInModal barbers={barbers} barberId={barberId} lockBarber={!isFrontDesk} onClose={() => setWalkIn(false)} onDone={() => { setWalkIn(false); void load() }} />}
+      {booking && <StaffBookModal barbers={barbers} barberId={barberId === 'all' ? '' : barberId} lockBarber={!isFrontDesk} onClose={() => setBooking(false)} onDone={() => { setBooking(false); void load() }} />}
+      {moving && (
+        <MoveModal a={{ id: moving.id, barber_id: moving.barber_id, starts_at: moving.starts_at, client: moving.clients?.full_name ?? null, phone: moving.clients?.phone ?? null }}
+          barbers={barbers} canChangeBarber={isFrontDesk} onClose={() => setMoving(null)} onDone={() => { setMoving(null); void load() }} />
+      )}
+      {walkIn && <WalkInModal barbers={barbers} barberId={barberId === 'all' ? (barbers[0]?.id ?? '') : barberId} lockBarber={!isFrontDesk} onClose={() => setWalkIn(false)} onDone={() => { setWalkIn(false); void load() }} />}
       {serving && (
         <WalkInModal barbers={barbers} barberId={serving.barber_id && isFrontDesk ? serving.barber_id : barberId} lockBarber={!isFrontDesk} queue={serving}
           onClose={() => setServing(null)} onDone={() => { setServing(null); void load(); void loadQueue() }} />

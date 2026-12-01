@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase, errMsg } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import type { CardInfo, ClientRow, Status } from '../../lib/types'
-import { dateTimeLabel, money } from '../../lib/format'
+import { dateTimeLabel, money, todayStr } from '../../lib/format'
+import { downloadCsv } from '../../lib/share'
 import { Alert, Empty, Modal, Spinner, StatusBadge, initials, useToast } from '../../components/ui'
 import { Scanner, canScan } from '../../components/qr'
 import { IconCamera, IconChat, IconChevronRight, IconStar, IconUser } from '../../components/icons'
@@ -11,8 +12,24 @@ type Filter = 'all' | 'inactive' | 'noshow'
 const daysAgo = (iso: string | null) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null)
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
 
+/** Baja todos los clientes por partes (sin límite de cantidad) */
+async function exportClients() {
+  type R = { full_name: string; phone: string | null; created_at: string; no_shows: number; no_shows_forgiven: number; notes: string | null; appointments: { count: number }[] }
+  const all: R[] = []
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from('clients').select('full_name,phone,created_at,no_shows,no_shows_forgiven,notes,appointments(count)')
+      .order('created_at').range(from, from + 999)
+    if (error) throw error
+    all.push(...((data as unknown as R[]) ?? []))
+    if (!data || data.length < 1000) break
+  }
+  downloadCsv(`clientes-${todayStr()}.csv`, ['Nombre', 'Celular', 'Cliente desde', 'Citas', 'Faltas', 'Notas'],
+    all.map((c) => [c.full_name, c.phone, c.created_at.slice(0, 10), c.appointments?.[0]?.count ?? 0, c.no_shows - c.no_shows_forgiven, c.notes]))
+  return all.length
+}
+
 export default function Clients() {
-  const { settings } = useAuth()
+  const { settings, isAdmin } = useAuth()
   const toast = useToast()
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
@@ -49,9 +66,12 @@ export default function Clients() {
     <div className="page stack">
       <div className="row between">
         <h1>Clientes</h1>
-        {settings?.loyalty_enabled && canScan() && (
-          <button className="btn" onClick={() => setScan(true)}><IconCamera size={20} />Escanear tarjeta</button>
-        )}
+        <div className="row wrap" style={{ justifyContent: 'flex-end' }}>
+          {settings?.loyalty_enabled && canScan() && (
+            <button className="btn" onClick={() => setScan(true)}><IconCamera size={20} />Escanear tarjeta</button>
+          )}
+          {isAdmin && <button className="btn" onClick={() => void exportClients().then((n) => toast(`Descargados ${n} clientes`)).catch((e) => toast(errMsg(e), true))}>Descargar para Excel</button>}
+        </div>
       </div>
       <input type="search" placeholder="Buscar por nombre o celular" aria-label="Buscar cliente" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="seg" role="tablist" aria-label="Filtro">

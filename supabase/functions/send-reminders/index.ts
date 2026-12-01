@@ -1,7 +1,7 @@
 // Avisos push de la barbería. Lo llama pg_cron cada 5 minutos con el encabezado x-cron-secret (guardado en app_secrets).
 //  1. Recordatorio al cliente   (shop_settings.reminder_minutes antes, por defecto 30)
 //  2. Recordatorio al barbero   (shop_settings.staff_reminder_minutes antes, por defecto 15)
-//  3. Al barbero: reserva nueva y reserva cancelada (si notify_staff_bookings está activo)
+//  3. Al barbero: reserva nueva, cancelada o cambiada de hora (si notify_staff_bookings está activo)
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
 import webpush from 'npm:web-push@3.6.7'
 
@@ -160,6 +160,32 @@ Deno.serve(async (req) => {
       notices++
     }
     await db.from('appointments').update({ cancel_notified_at: new Date().toISOString() }).eq('id', a.id)
+  }
+
+  // Citas que cambiaron de hora o de barbero
+  const { data: moved } = await db.from('appointments')
+    .select('id,barber_id,starts_at,previous_starts_at,previous_barber_id,clients(full_name),barber:barber_id(full_name)')
+    .not('rescheduled_at', 'is', null).is('reschedule_notified_at', null).in('status', ['pending', 'confirmed']).limit(200)
+  type Moved = { id: string; barber_id: string; starts_at: string; previous_starts_at: string | null; previous_barber_id: string | null
+    clients: { full_name: string } | null; barber: { full_name: string } | null }
+  for (const a of (moved as unknown as Moved[]) ?? []) {
+    if (settings?.notify_staff_bookings !== false && ms(a.starts_at) > now.getTime()) {
+      const who = first(a.clients?.full_name, 'Un cliente')
+      await push(await barberDevices(a.barber_id), {
+        title: `Cita cambiada: ${who}`,
+        body: `Ahora es ${when(a.starts_at)}${a.previous_starts_at && a.previous_barber_id === a.barber_id ? ` (antes ${when(a.previous_starts_at)})` : ''}.`,
+        url: '/app', tag: `movida-${a.id}`,
+      })
+      if (a.previous_barber_id && a.previous_barber_id !== a.barber_id) {
+        await push(await barberDevices(a.previous_barber_id), {
+          title: `${who} pasó a ${first(a.barber?.full_name, 'otro barbero')}`,
+          body: `Ya no está en tu agenda${a.previous_starts_at ? ` (${when(a.previous_starts_at)})` : ''}.`,
+          url: '/app', tag: `movida-${a.id}`,
+        })
+      }
+      notices++
+    }
+    await db.from('appointments').update({ reschedule_notified_at: new Date().toISOString() }).eq('id', a.id)
   }
 
   return new Response(JSON.stringify({ reminders, notices, sent, removed }), { headers: { 'Content-Type': 'application/json' } })

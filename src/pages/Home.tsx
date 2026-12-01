@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth'
 import type { Barber } from '../lib/types'
 import { WEEKDAYS, WEEK_ORDER, dateTimeLabel, hhmm, mins, money, todayStr } from '../lib/format'
 import { initials } from '../components/ui'
-import { SiteFooter, SiteHeader } from '../components/site'
+import { BusinessJsonLd, SiteFooter, SiteHeader, usePageTitle } from '../components/site'
 import {
   IconArrowRight, IconCalendar, IconChat, IconChevronRight, IconClock, IconGift, IconInstagram, IconPhone, IconPin,
   IconRazor, IconScissors, IconShield, IconSparkle, IconStar, IconWave,
@@ -49,6 +49,7 @@ export default function Home() {
   const [next, setNext] = useState<Next | null>(null)
   const [stamps, setStamps] = useState<{ stamps: number; required: number } | null>(null)
   const isClient = profile?.role === 'client'
+  usePageTitle(null)
 
   useEffect(() => {
     void supabase.rpc('shop_public').then(({ data }) => data && setShop(data as ShopPublic))
@@ -73,6 +74,7 @@ export default function Home() {
   return (
     <div className="site">
       <SiteHeader overlay />
+      <BusinessJsonLd shop={shop} />
 
       {/* ===== Portada ===== */}
       <section className="hero2">

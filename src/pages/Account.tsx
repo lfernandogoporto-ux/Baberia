@@ -9,7 +9,7 @@ import { AuthForm } from '../components/AuthForm'
 import { ProfileForm } from '../components/ProfileForm'
 import { QR } from '../components/qr'
 import { enableAccountPush, pushBlocked, pushStatus, pushSupported } from '../lib/push'
-import { AuthShell, SiteHeader } from '../components/site'
+import { AuthShell, SiteHeader, usePageTitle } from '../components/site'
 import { IconBell, IconCalendar, IconChevronRight, IconStar } from '../components/icons'
 
 interface Row { id: string; starts_at: string; status: Status; total_price: number; barber: string; barber_id: string; services: string; service_ids?: string[] | null; stars?: number | null }
@@ -52,6 +52,7 @@ export default function Account() {
   const [data, setData] = useState<AccountData | null>(null)
   const [error, setError] = useState('')
   const [tab, setTab] = useState<Tab>('reservas')
+  usePageTitle('Mi cuenta')
   const [push, setPush] = useState<'on' | 'off' | 'na'>('na')
   const [pushMsg, setPushMsg] = useState('')
   useEffect(() => {

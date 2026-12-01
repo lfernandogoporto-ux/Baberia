@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase, errMsg, publicUrl } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { dateTimeLabel, mins, money, normPhone } from '../lib/format'
+import { dateTimeLabel, mins, money, normPhone, time } from '../lib/format'
 import { clean, fileImage, focusFirstError, isValid, number, phoneBO, type Errors } from '../lib/validate'
 import { Alert, Field, GroupError, Spinner, useConfirm } from '../components/ui'
-import { SiteHeader } from '../components/site'
+import { SiteHeader, usePageTitle } from '../components/site'
+import { SlotPicker } from '../components/SlotPicker'
 import { IconBell, IconCalendar, IconGift, IconStar, IconUpload } from '../components/icons'
 import { downloadIcs } from '../lib/calendar'
 import { enableBookingPush, pushBlocked, pushSupported, refreshPushSilently } from '../lib/push'
@@ -23,6 +24,9 @@ interface Booking {
   card_token: string | null
   mine: boolean
   linked: boolean
+  barber_id: string
+  can_change: boolean
+  rescheduled: boolean
 }
 
 type K = 'phone' | 'amount' | 'file' | 'stars'
@@ -31,6 +35,7 @@ export default function BookingDone() {
   const { id } = useParams()
   const { settings, profile } = useAuth()
   const ask = useConfirm()
+  usePageTitle('Tu reserva')
   const [b, setB] = useState<Booking | null | undefined>(undefined)
   const [phone, setPhone] = useState(() => localStorage.getItem('bc_phone') ?? '')
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
@@ -41,6 +46,8 @@ export default function BookingDone() {
   const [stars, setStars] = useState(0)
   const [comment, setComment] = useState('')
   const [reminded, setReminded] = useState(false)
+  const [moveOpen, setMoveOpen] = useState(false)
+  const [newSlot, setNewSlot] = useState<string | null>(null)
   const [errors, setErrors] = useState<Errors<K>>({})
 
   const load = useCallback(async () => {
@@ -104,6 +111,27 @@ export default function BookingDone() {
 
   const qr = publicUrl(settings?.qr_image_path)
   const active = b.status === 'confirmed' || b.status === 'pending'
+
+  const loadMoveSlots = async (d: string) => {
+    const { data } = await supabase.rpc('slots_for_move', { p_appointment: b.id, p_date: d, p_phone: needPhone ? normPhone(phone) : null })
+    return ((data as { slot_start: string }[]) ?? []).map((r) => r.slot_start)
+  }
+
+  const move = async () => {
+    const errs = clean<K>({ phone: phoneErr() })
+    setErrors(errs)
+    if (!isValid(errs)) return focusFirstError()
+    if (!newSlot) return setMsg({ ok: false, text: 'Elige la nueva hora' })
+    setBusy(true)
+    setMsg(null)
+    const { error } = await supabase.rpc('reschedule_booking', { p_appointment: b.id, p_new_start: newSlot, p_phone: needPhone ? normPhone(phone) : null })
+    setBusy(false)
+    if (error) return setMsg({ ok: false, text: errMsg(error) })
+    setMsg({ ok: true, text: `Listo: tu cita ahora es el ${dateTimeLabel(newSlot)}. Te volvemos a avisar antes.` })
+    setMoveOpen(false)
+    setNewSlot(null)
+    void load()
+  }
 
   const cancel = async () => {
     const errs = clean<K>({ phone: phoneErr() })
@@ -284,9 +312,28 @@ export default function BookingDone() {
                   </form>
                 )}
                 <div className="panel stack">
-                  <h3>¿No puedes venir?</h3>
-                  {!payOpen && phoneField}
-                  <button className="btn danger block" disabled={busy} onClick={() => void cancel()}>Cancelar mi reserva</button>
+                  <h3>¿Cambias de planes?</h3>
+                  {b.can_change ? (
+                    <>
+                      {!payOpen && phoneField}
+                      {!moveOpen ? (
+                        <button className="btn primary block" onClick={() => { setMoveOpen(true); setNewSlot(null) }}>Cambiar fecha u hora</button>
+                      ) : (
+                        <div className="stack tight">
+                          {needPhone && phone.replace(/\D/g, '').length < 8
+                            ? <p className="muted small">Escribe arriba el celular con el que reservaste para ver los horarios.</p>
+                            : <SlotPicker load={loadMoveSlots} reloadKey={b.starts_at} value={newSlot} onPick={setNewSlot} maxDays={settings?.max_days_ahead ?? 30} />}
+                          <div className="row">
+                            <button className="btn ghost" onClick={() => setMoveOpen(false)}>Cerrar</button>
+                            <button className="btn primary grow" disabled={busy || !newSlot} onClick={() => void move()}>{newSlot ? `Pasar a ${time(newSlot)}` : 'Elige la hora'}</button>
+                          </div>
+                        </div>
+                      )}
+                      <button className="btn danger ghost block" disabled={busy} onClick={() => void cancel()}>Cancelar mi reserva</button>
+                    </>
+                  ) : (
+                    <p className="ink2 small">Falta poco para tu cita: ya no se puede cambiar ni cancelar desde la app. Escribe o llama a la barbería.</p>
+                  )}
                 </div>
               </>
             )}

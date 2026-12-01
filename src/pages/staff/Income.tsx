@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase, errMsg } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import type { DayRow, IncomeRow } from '../../lib/types'
-import { addDays, dayLabel, money, todayStr } from '../../lib/format'
+import { addDays, dayLabel, dayRange, money, time, todayStr } from '../../lib/format'
 import { Empty, Spinner, initials, useToast } from '../../components/ui'
+import { downloadCsv } from '../../lib/share'
 import { IconChart } from '../../components/icons'
 
 type Preset = 'today' | '7d' | 'month' | 'year' | 'custom'
@@ -62,9 +63,38 @@ export default function Income() {
   const maxBar = Math.max(1, ...bars.map((b) => b.total))
   const maxRow = Math.max(1, ...(rows ?? []).map((r) => Number(r.total)))
 
+  // Todas las citas del periodo, para Excel (por partes, sin límite)
+  const exportAppointments = async () => {
+    type R = { starts_at: string; status: string; source: string; total_price: number; clients: { full_name: string; phone: string | null } | null
+      barber: { full_name: string } | null; appointment_items: { name: string }[]; payments: { amount: number; method: string; status: string }[] }
+    const all: R[] = []
+    try {
+      for (let i = 0; ; i += 1000) {
+        const { data, error } = await supabase.from('appointments')
+          .select('starts_at,status,source,total_price,clients(full_name,phone),barber:barber_id(full_name),appointment_items(name),payments(amount,method,status)')
+          .neq('status', 'held').gte('starts_at', dayRange(from).from).lt('starts_at', dayRange(to).to).order('starts_at').range(i, i + 999)
+        if (error) throw error
+        all.push(...((data as unknown as R[]) ?? []))
+        if (!data || data.length < 1000) break
+      }
+    } catch (e) { return toast(errMsg(e), true) }
+    const ST: Record<string, string> = { pending: 'Pendiente', confirmed: 'Confirmada', in_progress: 'En curso', completed: 'Terminada', cancelled: 'Cancelada', no_show: 'No llegó' }
+    downloadCsv(`citas-${from}-a-${to}.csv`, ['Fecha', 'Hora', 'Barbero', 'Cliente', 'Celular', 'Servicios', 'Estado', 'Tipo', 'Total', 'Cobrado', 'Forma de pago'],
+      all.map((a) => {
+        const paid = a.payments.filter((p) => p.status === 'confirmed')
+        return [new Date(new Date(a.starts_at).getTime() - 4 * 3600e3).toISOString().slice(0, 10), time(a.starts_at), a.barber?.full_name, a.clients?.full_name, a.clients?.phone,
+          a.appointment_items.map((x) => x.name).join(' + '), ST[a.status] ?? a.status, a.source === 'walk_in' ? 'Sin reserva' : 'Reserva',
+          a.total_price, paid.reduce((s, p) => s + Number(p.amount), 0), [...new Set(paid.map((p) => ({ cash: 'Efectivo', qr: 'QR', transfer: 'Transferencia' } as Record<string, string>)[p.method] ?? p.method))].join(', ')]
+      }))
+    toast(`Descargadas ${all.length} citas`)
+  }
+
   return (
     <div className="page wide stack">
-      <h1>{isAdmin ? 'Ingresos del local' : 'Mis ingresos'}</h1>
+      <div className="row between wrap">
+        <h1>{isAdmin ? 'Ingresos del local' : 'Mis ingresos'}</h1>
+        {isAdmin && <button className="btn" onClick={() => void exportAppointments()}>Descargar citas para Excel</button>}
+      </div>
       <div className="seg" role="tablist" aria-label="Periodo">
         {PRESETS.map(([k, l]) => <button key={k} role="tab" aria-selected={preset === k} className="chip" onClick={() => setPreset(k)}>{l}</button>)}
       </div>

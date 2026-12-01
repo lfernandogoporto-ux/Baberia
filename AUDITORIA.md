@@ -120,6 +120,20 @@ Ahora:
 
 **Pruebas:** 40 de base de datos (`database`, `attendance`, `security_push`) en Postgres local con todas las migraciones, 44 de la app y la función de avisos revisada con TypeScript estricto.
 
+## Mejoras del 30/11/2026 (segunda ronda)
+
+| # | Qué | Dónde |
+|---|---|---|
+| A | **Agendar desde el panel** al cliente que llama o escribe: busca al cliente o lo crea, barbero, servicios, día y hora. Al final, botón para mandarle la confirmación por WhatsApp. | Agenda → «Agendar» |
+| B | **Cambiar la hora:** el equipo desde la agenda (recepción también cambia de barbero) y el cliente desde su reserva, hasta el límite de cancelación. El recordatorio se vuelve a programar y el barbero recibe «Cita cambiada». | Agenda → «Cambiar hora» / página de la reserva |
+| C | **Reservas hasta los días configurados** (antes se cortaba en 14). | Mi negocio → Reservar hasta |
+| D | **Agenda de todo el equipo** en un día, por columnas. | Agenda → «Todo el equipo» (recepción) |
+| E | **Vista previa al compartir** (imagen 1200×630, título y descripción), datos del negocio para Google, `robots.txt`, `sitemap.xml` y un título por página. | Se completa con la variable `VITE_SITE_URL` al publicar |
+| F | **Recordar por WhatsApp** con el mensaje listo, desde cada cita pendiente. | Agenda |
+| G | **Descargar para Excel** todos los clientes y todas las citas del periodo. | Clientes / Ingresos |
+
+Migración nueva: `20261130000018_agendar_y_mover.sql`. Pruebas: `supabase/tests/booking_staff.test.sql` (9). En total: 49 de base de datos y 44 de la app.
+
 ## Pasos recomendados (en orden)
 
 0. **Aplicar la migración `20261130000014_control_asistencia.sql`** en el editor SQL de Supabase (sin ella, la asistencia nueva no funciona).

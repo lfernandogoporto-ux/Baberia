@@ -136,3 +136,43 @@ export function AuthShell({ title, lead, points, children }: { title: string; le
     </div>
   )
 }
+
+/** Título de la pestaña del navegador (y de Google) para cada página */
+export function usePageTitle(title: string | null | undefined) {
+  const { settings } = useAuth()
+  const shop = settings?.name ?? 'Bunny Barber Studio'
+  useEffect(() => {
+    document.title = title ? `${title} · ${shop}` : `${shop} · Barbería en Cochabamba`
+  }, [title, shop])
+}
+
+/** Datos del negocio en el formato que entiende Google (aparece mejor en búsquedas y en Maps) */
+export function BusinessJsonLd({ shop }: {
+  shop: { name: string; address: string | null; phone: string | null; whatsapp: string | null; instagram: string | null; maps_url: string | null; about: string | null
+    week: { weekday: number; open: string; close: string }[]; services: { name: string; price: number }[]; rating: number | null; ratings_count: number } | null
+}) {
+  useEffect(() => {
+    if (!shop) return
+    const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+    const origin = window.location.origin
+    const phone = (shop.phone ?? shop.whatsapp ?? '').replace(/\D/g, '')
+    const prices = shop.services.map((s) => Number(s.price)).filter((p) => p > 0)
+    const data: Record<string, unknown> = {
+      '@context': 'https://schema.org', '@type': 'HairSalon', name: shop.name, url: `${origin}/`, image: `${origin}/og-image.jpg`, logo: `${origin}/logo.webp`,
+      description: shop.about ?? 'Barbería en Cochabamba con reserva en línea.',
+      ...(shop.address ? { address: { '@type': 'PostalAddress', streetAddress: shop.address, addressLocality: 'Cochabamba', addressCountry: 'BO' } } : {}),
+      ...(phone ? { telephone: `+${phone.length === 8 ? `591${phone}` : phone}` } : {}),
+      ...(prices.length ? { priceRange: `Bs ${Math.min(...prices)} - Bs ${Math.max(...prices)}`, currenciesAccepted: 'BOB' } : {}),
+      ...(shop.week.length ? { openingHoursSpecification: shop.week.map((w) => ({ '@type': 'OpeningHoursSpecification', dayOfWeek: DAYS[w.weekday], opens: w.open.slice(0, 5), closes: w.close.slice(0, 5) })) } : {}),
+      ...(shop.rating && shop.ratings_count ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: Number(shop.rating).toFixed(1), reviewCount: shop.ratings_count } } : {}),
+      sameAs: [shop.instagram ? `https://instagram.com/${shop.instagram.replace(/^@/, '')}` : null, shop.maps_url].filter(Boolean),
+      potentialAction: { '@type': 'ReserveAction', target: `${origin}/reservar` },
+    }
+    const el = document.createElement('script')
+    el.type = 'application/ld+json' // solo datos: el navegador no lo ejecuta
+    el.textContent = JSON.stringify(data)
+    document.head.appendChild(el)
+    return () => { el.remove() }
+  }, [shop])
+  return null
+}

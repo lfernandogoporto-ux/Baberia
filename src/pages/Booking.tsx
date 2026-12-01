@@ -7,7 +7,7 @@ import { addDays, cap, dateTimeLabel, dayLabel, mins, money, normPhone, time, to
 import { Alert, Empty, Field, GroupError, Spinner, initials } from '../components/ui'
 import { clean, focusFirstError, isValid, personName, phoneBO, type Errors } from '../lib/validate'
 import { IconCalendar, IconCheck, IconChevronRight, IconClock, IconStar } from '../components/icons'
-import { SiteHeader } from '../components/site'
+import { SiteHeader, usePageTitle } from '../components/site'
 
 type Hold = { id: string; expires: number; total: number; startsAt: string }
 
@@ -60,6 +60,7 @@ export default function Booking() {
   const [errors, setErrors] = useState<Errors<'name' | 'phone'>>({})
   const [servicesError, setServicesError] = useState('')
   const holdRef = useRef<Hold | null>(null)
+  usePageTitle('Reservar tu corte')
   holdRef.current = hold
   const [params] = useSearchParams()
   const [anyBarber, setAnyBarber] = useState(false)
@@ -68,7 +69,9 @@ export default function Booking() {
   const chosen = useMemo(() => (catalog ?? []).filter((c) => picked.includes(c.service_id)), [catalog, picked])
   const totalMin = chosen.reduce((a, c) => a + c.minutes, 0)
   const totalPrice = chosen.reduce((a, c) => a + Number(c.price), 0)
-  const days = useMemo(() => Array.from({ length: Math.min(settings?.max_days_ahead ?? 14, 14) + 1 }, (_, i) => addDays(todayStr(), i)), [settings])
+  // Tantos días como permita Mi negocio (antes se cortaba siempre en 14)
+  const maxDays = Math.min(Math.max(settings?.max_days_ahead ?? 14, 1), 90)
+  const days = useMemo(() => Array.from({ length: maxDays + 1 }, (_, i) => addDays(todayStr(), i)), [maxDays])
   const grouped = useMemo(() => {
     const g: Record<string, string[]> = {}
     ;(slots ?? []).forEach((s) => (g[partOfDay(s)] ??= []).push(s))
@@ -134,7 +137,7 @@ export default function Booking() {
 
   const findFirst = async () => {
     setFirst(undefined)
-    const { data, error } = await supabase.rpc('first_available', { p_minutes: totalMin, p_days: Math.min(settings?.max_days_ahead ?? 14, 14) })
+    const { data, error } = await supabase.rpc('first_available', { p_minutes: totalMin, p_days: maxDays })
     if (error) setError(errMsg(error))
     setFirst(((data as { barber_id: string; full_name: string; slot_start: string }[]) ?? [])[0] ?? null)
   }
