@@ -2,12 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase, errMsg, publicUrl } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import type { Profile } from '../../lib/types'
-import { Empty, Field, Spinner, useToast } from '../../components/ui'
+import { Empty, Field, Spinner, useConfirm, useToast } from '../../components/ui'
 import { IconImage, IconUpload, IconX } from '../../components/icons'
 
 interface Photo { id: string; barber_id: string; path: string; caption: string | null }
 
 export default function Gallery() {
+  const ask = useConfirm()
   const { profile, isAdmin } = useAuth()
   const toast = useToast()
   const [barbers, setBarbers] = useState<Profile[]>([])
@@ -49,7 +50,7 @@ export default function Gallery() {
   }
 
   const remove = async (p: Photo) => {
-    if (!confirm('¿Quitar esta foto de la galería?')) return
+    if (!(await ask({ title: '¿Quitar esta foto de la galería?', body: 'Los clientes dejarán de verla.', ok: 'Sí, quitar', danger: true }))) return
     await supabase.storage.from('shop').remove([p.path])
     const { error } = await supabase.from('gallery_photos').delete().eq('id', p.id)
     if (error) toast(errMsg(error), true)

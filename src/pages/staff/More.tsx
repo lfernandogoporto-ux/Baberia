@@ -4,7 +4,7 @@ import { useAuth } from '../../lib/auth'
 import { enableStaffPush, pushSupported } from '../../lib/push'
 import { Modal, useToast } from '../../components/ui'
 import { QR } from '../../components/qr'
-import { IconBell, IconBox, IconChevronRight, IconImage, IconPeople, IconPin, IconQr, IconShop, IconTv, IconUser } from '../../components/icons'
+import { IconBell, IconBox, IconChart, IconChevronRight, IconImage, IconPeople, IconPin, IconQr, IconShop, IconTv, IconUser } from '../../components/icons'
 import { errMsg } from '../../lib/supabase'
 
 function Row({ to, href, onClick, Icon, title, sub }: { to?: string; href?: string; onClick?: () => void; Icon: ComponentType<{ size?: number }>; title: string; sub: string }) {
@@ -41,6 +41,7 @@ export default function More() {
       <h1>Más</h1>
       <div className="list">
         <Row to="/app/perfil" Icon={IconUser} title="Mi perfil" sub={isAdmin ? 'Tu nombre, correo, contraseña y el nombre de la barbería' : 'Tu nombre, correo y contraseña'} />
+        {isAdmin && <Row to="/app/ingresos" Icon={IconChart} title="Ingresos y reportes" sub="Por día, mes y año, y quién gana más" />}
         {isAdmin && <Row to="/app/equipo" Icon={IconPeople} title="Equipo" sub="Invitar, horarios, precios por barbero y forma de pago" />}
         {isAdmin && <Row to="/app/negocio" Icon={IconShop} title="Mi negocio" sub="Servicios, QR de pago, fidelidad, fila y ubicación" />}
         <Row to="/app/inventario" Icon={IconBox} title="Inventario" sub="Productos, ventas, compras y lo que se está acabando" />

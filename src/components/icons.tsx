@@ -84,3 +84,28 @@ export const IconUser = (p: P) => (
 export const IconUpload = (p: P) => (
   <Svg {...p}><path d="M12 15V4.5M7.5 9 12 4.5 16.5 9" /><path d="M4.5 15v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3" /></Svg>
 )
+export const IconGrid = (p: P) => (
+  <Svg {...p}><rect x="3.5" y="3.5" width="7" height="8" rx="1.75" /><rect x="13.5" y="3.5" width="7" height="5" rx="1.75" /><rect x="3.5" y="14.5" width="7" height="6" rx="1.75" /><rect x="13.5" y="11.5" width="7" height="9" rx="1.75" /></Svg>
+)
+export const IconArrowRight = (p: P) => <Svg {...p}><path d="M5 12h14M13 6l6 6-6 6" /></Svg>
+export const IconRazor = (p: P) => (
+  <Svg {...p}><path d="M4 15.5 14.5 5a2.1 2.1 0 0 1 3 3L7 18.5H4v-3Z" /><path d="M12 7.5l4.5 4.5M17.5 14.5l3 3" /></Svg>
+)
+export const IconSparkle = (p: P) => (
+  <Svg {...p}><path d="M12 3.5c.6 4.2 2.3 5.9 6.5 6.5-4.2.6-5.9 2.3-6.5 6.5-.6-4.2-2.3-5.9-6.5-6.5 4.2-.6 5.9-2.3 6.5-6.5Z" /><path d="M18.5 16v4M16.5 18h4" /></Svg>
+)
+export const IconWave = (p: P) => (
+  <Svg {...p}><path d="M3.5 8c2.8-2.7 5.7-2.7 8.5 0s5.7 2.7 8.5 0M3.5 13c2.8-2.7 5.7-2.7 8.5 0s5.7 2.7 8.5 0M3.5 18c2.8-2.7 5.7-2.7 8.5 0s5.7 2.7 8.5 0" /></Svg>
+)
+export const IconPhone = (p: P) => (
+  <Svg {...p}><path d="M6.5 3.5h3l1.5 4.25-2 1.25a11 11 0 0 0 6 6l1.25-2 4.25 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2Z" /></Svg>
+)
+export const IconInstagram = (p: P) => (
+  <Svg {...p}><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><circle cx="12" cy="12" r="3.75" /><path d="M17.25 6.75v.01" /></Svg>
+)
+export const IconShield = (p: P) => (
+  <Svg {...p}><path d="M12 3.5 19 6v5.5c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V6l7-2.5Z" /><path d="m9 12 2.2 2.2L15.5 10" /></Svg>
+)
+export const IconGift = (p: P) => (
+  <Svg {...p}><rect x="3.5" y="8.5" width="17" height="4" rx="1" /><path d="M5 12.5v7.5h14v-7.5M12 8.5V20M12 8.5C10.5 5 7 4.5 7 6.75S10 8.5 12 8.5Zm0 0c1.5-3.5 5-4 5-1.75S14 8.5 12 8.5Z" /></Svg>
+)

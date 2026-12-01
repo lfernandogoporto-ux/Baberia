@@ -3,7 +3,7 @@ import { supabase, errMsg } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import type { Appointment, CatalogItem, PayMethod, Profile, QueueEntry, Status } from '../../lib/types'
 import { addDays, dayLabel, dayRange, mins, money, normPhone, time, todayStr } from '../../lib/format'
-import { Alert, Empty, Field, GroupError, Modal, Spinner, StatusBadge, useToast } from '../../components/ui'
+import { Alert, Empty, Field, GroupError, Modal, Spinner, StatusBadge, useConfirm, useToast } from '../../components/ui'
 import { clean, fileImage, focusFirstError, isValid, number, phoneBO, type Errors } from '../../lib/validate'
 import { IconCalendar, IconChat, IconCheck, IconChevronLeft, IconChevronRight, IconPlus, IconQueue, IconX } from '../../components/icons'
 
@@ -13,6 +13,7 @@ const SELECT =
 const METHODS: [PayMethod, string][] = [['cash', 'Efectivo'], ['qr', 'QR'], ['transfer', 'Transferencia']]
 
 export default function Agenda() {
+  const ask = useConfirm()
   const { profile, isFrontDesk, settings } = useAuth()
   const toast = useToast()
   const [barbers, setBarbers] = useState<Profile[]>([])
@@ -76,7 +77,7 @@ export default function Agenda() {
   }, [barberId, load, loadQueue])
 
   const dropFromQueue = async (q: QueueEntry) => {
-    if (!confirm(`¿Quitar a ${q.name} de la fila?`)) return
+    if (!(await ask({ title: `¿Quitar a ${q.name} de la fila?`, ok: 'Sí, quitar', danger: true }))) return
     const { error } = await supabase.from('queue_entries').update({ status: 'left', updated_at: new Date().toISOString() }).eq('id', q.id)
     if (error) toast(errMsg(error), true)
     else void loadQueue()
@@ -201,7 +202,7 @@ export default function Agenda() {
                       <>
                         <button className="btn small primary" onClick={() => void setStatus(a, 'in_progress')}>Empezar corte</button>
                         <button className="btn small" onClick={() => void setStatus(a, 'no_show', 'Marcado como no llegó')}>No llegó</button>
-                        <button className="btn small ghost danger" onClick={() => confirm('¿Cancelar esta cita? El horario quedará libre.') && void setStatus(a, 'cancelled', 'Cita cancelada')}>Cancelar</button>
+                        <button className="btn small ghost danger" onClick={() => void ask({ title: '¿Cancelar esta cita?', body: 'El horario quedará libre para otro cliente.', ok: 'Sí, cancelar', danger: true }).then((y) => { if (y) void setStatus(a, 'cancelled', 'Cita cancelada') })}>Cancelar</button>
                       </>
                     )}
                     {running && <button className="btn small primary" onClick={() => setFinishing(a)}><IconCheck size={18} />Terminar y cobrar</button>}

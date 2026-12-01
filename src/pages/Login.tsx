@@ -1,31 +1,29 @@
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
+import { AuthShell } from '../components/site'
 import { useAuth } from '../lib/auth'
 import { Alert, Spinner } from '../components/ui'
 import { AuthForm } from '../components/AuthForm'
-import { IconChevronLeft } from '../components/icons'
 
 /** Entrada del equipo (barberos, recepción y administración) */
 export default function Login() {
-  const { session, isStaff, loading, settings, profile } = useAuth()
-  const nav = useNavigate()
+  const { session, isStaff, isAdmin, loading, settings, profile } = useAuth()
 
   if (loading) return <div className="page"><Spinner rows={2} /></div>
-  if (session && isStaff) return <Navigate to="/app" replace />
+  if (session && isStaff) return <Navigate to={isAdmin ? '/app/panel' : '/app'} replace />
 
   return (
-    <div className="page stack">
-      <Link to="/" className="btn icon ghost" aria-label="Volver al inicio"><IconChevronLeft /></Link>
-      <div className="stack tight">
-        <h1>Entrar al equipo</h1>
-        <p className="ink2">{settings?.name ?? 'Bunny Barber Studio'}. Acceso para barberos, recepción y administración.</p>
-      </div>
+    <AuthShell
+      title="Entrar al equipo"
+      lead={`${settings?.name ?? 'Bunny Barber Studio'}. Acceso para barberos, recepción y administración.`}
+      points={['Agenda del día en vivo, fila y cobros', 'Clientes, sellos y caja en un solo lugar', 'Ingresos, comisiones e inventario']}
+    >
       {session && profile?.role === 'client' && (
         <Alert tone="warn">
           Tu cuenta es de cliente. Si trabajas aquí, pide al administrador que te invite con este mismo correo. <Link to="/cuenta">Ir a mi cuenta de cliente</Link>
         </Alert>
       )}
-      <AuthForm audience="staff" onDone={() => nav('/app', { replace: true })} />
+      <AuthForm audience="staff" onDone={() => { /* al cargarse el perfil, la redirección de arriba lleva a cada uno a su pantalla */ }} />
       <p className="muted small center">¿Eres cliente? <Link to="/cuenta">Entra aquí a tu cuenta</Link></p>
-    </div>
+    </AuthShell>
   )
 }

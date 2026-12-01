@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase, errMsg } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { CardInfo, Status } from '../lib/types'
 import { dateTimeLabel, money } from '../lib/format'
-import { Alert, Empty, Spinner, StatusBadge } from '../components/ui'
+import { Alert, Empty, Spinner, StatusBadge, initials } from '../components/ui'
 import { AuthForm } from '../components/AuthForm'
 import { ProfileForm } from '../components/ProfileForm'
 import { QR } from '../components/qr'
-import { IconCalendar, IconChevronLeft, IconChevronRight, IconStar } from '../components/icons'
+import { AuthShell, SiteHeader } from '../components/site'
+import { IconCalendar, IconChevronRight, IconStar } from '../components/icons'
 
 interface Row { id: string; starts_at: string; status: Status; total_price: number; barber: string; barber_id: string; services: string; service_ids?: string[] | null; stars?: number | null }
 interface AccountData {
@@ -59,55 +60,64 @@ export default function Account() {
   }, [session])
   useEffect(() => { void load() }, [load])
 
-  if (loading) return <div className="page"><Spinner rows={3} /></div>
+  const shell = (body: ReactNode) => <div className="site"><SiteHeader /><main className="wrap page-pad">{body}</main></div>
+  if (loading) return shell(<Spinner rows={3} />)
 
   if (!session) {
     return (
-      <div className="page stack">
-        <Link to="/" className="btn icon ghost" aria-label="Volver al inicio"><IconChevronLeft /></Link>
-        <div className="stack tight">
-          <h1>Mi cuenta</h1>
-          <p className="ink2">Mira tus reservas, tu historial y tu tarjeta de sellos en un solo lugar.</p>
-        </div>
+      <AuthShell
+        title="Mi cuenta"
+        lead="Mira tus reservas, tu historial y tu tarjeta de sellos en un solo lugar."
+        points={['Tus próximas citas y el historial de cortes', 'Tu tarjeta de sellos siempre a mano', 'Repite tu corte favorito con un toque']}
+      >
         <AuthForm audience="client" onDone={() => void load()} />
         <p className="muted small center">No necesitas cuenta para reservar. <Link to="/reservar">Reservar sin cuenta</Link></p>
-      </div>
+      </AuthShell>
     )
   }
 
   if (isStaff) {
     return (
-      <div className="page stack">
-        <Link to="/" className="btn icon ghost" aria-label="Volver al inicio"><IconChevronLeft /></Link>
+      shell(<div className="stack" style={{ maxWidth: 560 }}>
         <h1>Hola, {profile?.full_name.split(' ')[0]}</h1>
         <Alert tone="info">Tu cuenta es del equipo de la barbería.</Alert>
         <button className="btn primary block" onClick={() => nav('/app')}>Ir a mi agenda</button>
-      </div>
+      </div>)
     )
   }
 
-  if (!data) return <div className="page"><Spinner rows={3} /></div>
+  if (!data) return shell(<Spinner rows={3} />)
   const first = (data.client?.full_name ?? data.profile.full_name).split(' ')[0]
   const tabs: [Tab, string][] = [['reservas', 'Mis reservas'], ['historial', 'Historial'], ...(data.card ? [['tarjeta', 'Mi tarjeta'] as [Tab, string]] : []), ['datos', 'Mis datos']]
 
   return (
-    <div className="page stack">
-      <div className="row between">
-        <Link to="/" className="btn icon ghost" aria-label="Ir al inicio"><IconChevronLeft /></Link>
-        <span className="muted small">{data.shop}</span>
-      </div>
-      <h1>Hola, {first}</h1>
+    <div className="site">
+      <SiteHeader />
+      <main className="wrap page-pad stack">
+      <header className="acct-head">
+        <span className="coin-mono sm" aria-hidden style={{ width: 64, height: 64, fontSize: '1.6rem' }}>{initials(data.client?.full_name ?? data.profile.full_name)}</span>
+        <div className="grow" style={{ minWidth: 180 }}>
+          <h1>Hola, {first}</h1>
+          <span className="who-mail">{data.profile.email}</span>
+        </div>
+        <dl className="acct-stats">
+          <div><dt>Próximas</dt><dd>{data.upcoming.length}</dd></div>
+          <div><dt>Visitas</dt><dd>{data.past.filter((r) => r.status === 'completed').length}</dd></div>
+          {data.card && <div><dt>Sellos</dt><dd>{data.card.stamps}/{data.card.required}</dd></div>}
+        </dl>
+      </header>
       {error && <Alert tone="bad">{error}</Alert>}
-      <div className="seg" role="tablist" aria-label="Sección">
-        {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className="chip" onClick={() => setTab(k)}>{l}</button>)}
+      <div className="tabs" role="tablist" aria-label="Sección">
+        {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
       </div>
+      <div className="acct-body stack">
 
       {tab === 'reservas' && (
         <>
           {data.upcoming.length === 0 ? (
             <div className="panel"><Empty icon={<IconCalendar size={28} />} title="No tienes reservas próximas">Elige barbero y horario en un minuto.</Empty></div>
           ) : <Rows rows={data.upcoming} />}
-          <Link className="btn primary block" to="/reservar">Reservar un corte</Link>
+          <div><Link className="btn gold lg" to="/reservar">Reservar un corte</Link></div>
           <p className="muted small">¿Reservaste antes sin cuenta? Abre el enlace de esa reserva estando dentro de tu cuenta y toca “Guardar esta reserva en mi cuenta”.</p>
         </>
       )}
@@ -119,7 +129,7 @@ export default function Account() {
       )}
 
       {tab === 'tarjeta' && data.card && (
-        <section className="panel stack" style={{ alignItems: 'stretch' }}>
+        <section className="panel stack" style={{ alignItems: 'stretch', maxWidth: 560 }}>
           <div className="row between"><h2>Tarjeta de sellos</h2><span className="badge teal">{data.card.stamps}/{data.card.required}</span></div>
           <div className="stamps" aria-label={`${data.card.stamps} de ${data.card.required} sellos`}>
             {Array.from({ length: data.card.required }, (_, i) => (
@@ -134,7 +144,9 @@ export default function Account() {
         </section>
       )}
 
-      {tab === 'datos' && <ProfileForm onSaved={() => void load()} />}
+      {tab === 'datos' && <div style={{ maxWidth: 560 }}><ProfileForm onSaved={() => void load()} /></div>}
+      </div>
+      </main>
     </div>
   )
 }

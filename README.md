@@ -51,6 +51,10 @@ Resultados del 20/11/2026: 300 y 500 intentos simultáneos por el mismo horario 
 - **Mi perfil** (`/app/perfil` para el equipo, pestaña "Mis datos" para clientes): nombre, celular, correo y contraseña; el admin también cambia el nombre de la barbería.
 - **Validaciones**: cada formulario marca en rojo el campo con problema y explica debajo qué falta o qué está mal.
 
+## Auditoría
+
+Ver `AUDITORIA.md`: cómo funciona el sistema, resultado de la revisión y pasos pendientes.
+
 ## Skills de diseño (Claude Code)
 
 Las skills `frontend-design`, `emil-design-eng` e `impeccable` se instalaron en `.claude/skills/` de este equipo y no se suben al repositorio. Para reinstalarlas, copia sus carpetas desde `github.com/anthropics/skills`, `github.com/emilkowalski/skill` y `github.com/pbakaus/impeccable`.

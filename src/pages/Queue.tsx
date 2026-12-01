@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase, errMsg } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { Barber } from '../lib/types'
 import { normPhone } from '../lib/format'
-import { Alert, Field, Spinner, initials } from '../components/ui'
+import { Alert, Field, Spinner, initials, useConfirm } from '../components/ui'
 import { clean, focusFirstError, isValid, personName, phoneBO, type Errors } from '../lib/validate'
-import { IconChevronLeft } from '../components/icons'
+import { SiteHeader } from '../components/site'
+
+const Shell = ({ children }: { children: ReactNode }) => (
+  <div className="site"><SiteHeader /><main className="wrap page-pad"><div className="stack" style={{ maxWidth: 560, margin: '0 auto' }}>{children}</div></main></div>
+)
 
 /** /fila: el cliente que llega sin reserva se anota desde el QR de la puerta */
 export function QueueJoin() {
@@ -45,12 +49,11 @@ export function QueueJoin() {
   }
 
   if (settings && !settings.queue_enabled) {
-    return <div className="page stack"><h1>Fila</h1><Alert tone="info">La fila digital no está activa ahora. Pregunta en el mostrador.</Alert></div>
+    return <Shell><h1>Fila</h1><Alert tone="info">La fila digital no está activa ahora. Pregunta en el mostrador.</Alert></Shell>
   }
 
   return (
-    <div className="page stack">
-      <Link to="/" className="btn icon ghost" aria-label="Ir al inicio"><IconChevronLeft /></Link>
+    <Shell>
       <h1>Anótate en la fila</h1>
       <p className="ink2">Te avisamos en esta pantalla cuántos hay antes que tú. Puedes esperar afuera o tomar algo.</p>
       <form className="stack" onSubmit={join} noValidate>
@@ -74,7 +77,7 @@ export function QueueJoin() {
         {error && <Alert tone="bad">{error}</Alert>}
         <button className="btn primary block" disabled={busy}>{busy ? 'Anotando…' : 'Anotarme'}</button>
       </form>
-    </div>
+    </Shell>
   )
 }
 
@@ -84,6 +87,7 @@ interface Pos { id: string; name: string; status: 'waiting' | 'serving' | 'done'
 export function QueueStatus() {
   const { id } = useParams()
   const nav = useNavigate()
+  const ask = useConfirm()
   const [p, setP] = useState<Pos | null | undefined>(undefined)
 
   const load = useCallback(async () => {
@@ -99,17 +103,17 @@ export function QueueStatus() {
 
   const forget = () => { localStorage.removeItem('bc_queue'); nav('/fila', { replace: true }) }
   const leave = async () => {
-    if (!confirm('¿Salir de la fila?')) return
+    if (!(await ask({ title: '¿Salir de la fila?', body: 'Perderás tu lugar.', ok: 'Sí, salir', danger: true }))) return
     await supabase.rpc('leave_queue', { p_id: id })
     localStorage.removeItem('bc_queue')
     void load()
   }
 
-  if (p === undefined) return <div className="page"><Spinner rows={2} /></div>
-  if (p === null) return <div className="page stack"><Alert tone="bad">No encontramos tu lugar en la fila.</Alert><button className="btn block" onClick={forget}>Anotarme de nuevo</button></div>
+  if (p === undefined) return <Shell><Spinner rows={2} /></Shell>
+  if (p === null) return <Shell><Alert tone="bad">No encontramos tu lugar en la fila.</Alert><button className="btn block" onClick={forget}>Anotarme de nuevo</button></Shell>
 
   return (
-    <div className="page stack">
+    <Shell>
       <h1>Hola, {p.name.split(' ')[0]}</h1>
       {p.status === 'waiting' && (
         <section className="panel stack center">
@@ -135,6 +139,6 @@ export function QueueStatus() {
         ? <button className="btn danger ghost block" onClick={() => void leave()}>Salir de la fila</button>
         : <button className="btn block" onClick={forget}>Volver a anotarme</button>}
       <Link className="btn ghost block" to="/reservar">Mejor reservo un horario</Link>
-    </div>
+    </Shell>
   )
 }

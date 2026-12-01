@@ -1,26 +1,31 @@
-import type { ReactNode } from 'react'
+import { Suspense, lazy, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './lib/auth'
+import { Spinner } from './components/ui'
 import Home from './pages/Home'
-import Login from './pages/Login'
 import Booking from './pages/Booking'
 import BookingDone from './pages/BookingDone'
-import { QueueJoin, QueueStatus } from './pages/Queue'
-import Display from './pages/Display'
-import Card from './pages/Card'
-import Account from './pages/Account'
-import Profile from './pages/Profile'
-import StaffLayout from './pages/staff/StaffLayout'
-import Agenda from './pages/staff/Agenda'
-import Caja from './pages/staff/Caja'
-import Clients from './pages/staff/Clients'
-import Income from './pages/staff/Income'
-import More from './pages/staff/More'
-import Team from './pages/staff/Team'
-import Business from './pages/staff/Business'
-import Inventory from './pages/staff/Inventory'
-import Attendance from './pages/staff/Attendance'
-import Gallery from './pages/staff/Gallery'
+
+// Las páginas que el cliente no necesita al entrar se descargan solo cuando se abren
+const Login = lazy(() => import('./pages/Login'))
+const Account = lazy(() => import('./pages/Account'))
+const Profile = lazy(() => import('./pages/Profile'))
+const Card = lazy(() => import('./pages/Card'))
+const Display = lazy(() => import('./pages/Display'))
+const QueueJoin = lazy(() => import('./pages/Queue').then((m) => ({ default: m.QueueJoin })))
+const QueueStatus = lazy(() => import('./pages/Queue').then((m) => ({ default: m.QueueStatus })))
+const StaffLayout = lazy(() => import('./pages/staff/StaffLayout'))
+const Agenda = lazy(() => import('./pages/staff/Agenda'))
+const Dashboard = lazy(() => import('./pages/staff/Dashboard'))
+const Caja = lazy(() => import('./pages/staff/Caja'))
+const Clients = lazy(() => import('./pages/staff/Clients'))
+const Income = lazy(() => import('./pages/staff/Income'))
+const More = lazy(() => import('./pages/staff/More'))
+const Team = lazy(() => import('./pages/staff/Team'))
+const Business = lazy(() => import('./pages/staff/Business'))
+const Inventory = lazy(() => import('./pages/staff/Inventory'))
+const Attendance = lazy(() => import('./pages/staff/Attendance'))
+const Gallery = lazy(() => import('./pages/staff/Gallery'))
 
 function AdminOnly({ children }: { children: ReactNode }) {
   const { isAdmin, loading } = useAuth()
@@ -30,6 +35,7 @@ function AdminOnly({ children }: { children: ReactNode }) {
 
 export default function App() {
   return (
+    <Suspense fallback={<div className="page"><Spinner rows={3} /></div>}>
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<Login />} />
@@ -43,6 +49,7 @@ export default function App() {
       <Route path="/perfil" element={<Profile />} />
       <Route path="/app" element={<StaffLayout />}>
         <Route index element={<Agenda />} />
+        <Route path="panel" element={<AdminOnly><Dashboard /></AdminOnly>} />
         <Route path="clientes" element={<Clients />} />
         <Route path="caja" element={<Caja />} />
         <Route path="pagos" element={<Navigate to="/app/caja" replace />} />
@@ -57,5 +64,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   )
 }

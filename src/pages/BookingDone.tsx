@@ -4,8 +4,9 @@ import { supabase, errMsg, publicUrl } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { dateTimeLabel, mins, money, normPhone } from '../lib/format'
 import { clean, fileImage, focusFirstError, isValid, number, phoneBO, type Errors } from '../lib/validate'
-import { Alert, Field, GroupError, Spinner, StatusBadge } from '../components/ui'
-import { IconBell, IconCalendar, IconStar, IconUpload } from '../components/icons'
+import { Alert, Field, GroupError, Spinner, useConfirm } from '../components/ui'
+import { SiteHeader } from '../components/site'
+import { IconBell, IconCalendar, IconGift, IconStar, IconUpload } from '../components/icons'
 import { downloadIcs } from '../lib/calendar'
 import { enableBookingPush, pushSupported } from '../lib/push'
 import type { Status } from '../lib/types'
@@ -29,6 +30,7 @@ type K = 'phone' | 'amount' | 'file' | 'stars'
 export default function BookingDone() {
   const { id } = useParams()
   const { settings, profile } = useAuth()
+  const ask = useConfirm()
   const [b, setB] = useState<Booking | null | undefined>(undefined)
   const [phone, setPhone] = useState(() => localStorage.getItem('bc_phone') ?? '')
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
@@ -47,12 +49,12 @@ export default function BookingDone() {
   }, [id])
   useEffect(() => { void load() }, [load])
 
-  if (b === undefined) return <div className="page"><Spinner /></div>
+  if (b === undefined) return <div className="site"><SiteHeader /><main className="wrap page-pad"><Spinner /></main></div>
   if (b === null) return (
-    <div className="page stack">
+    <div className="site"><SiteHeader /><main className="wrap page-pad stack" style={{ maxWidth: 640 }}>
       <Alert tone="bad">No encontramos esta reserva. Revisa que el enlace esté completo.</Alert>
       <Link className="btn block" to="/">Ir al inicio</Link>
-    </div>
+    </main></div>
   )
 
   // Si la reserva es de la cuenta abierta, no hace falta escribir el celular
@@ -99,7 +101,7 @@ export default function BookingDone() {
     const errs = clean<K>({ phone: phoneErr() })
     setErrors(errs)
     if (!isValid(errs)) return focusFirstError()
-    if (!confirm('¿Seguro que quieres cancelar tu reserva?')) return
+    if (!(await ask({ title: '¿Cancelar tu reserva?', body: 'El horario quedará libre para otra persona.', ok: 'Sí, cancelar', cancel: 'No, mantenerla', danger: true }))) return
     setBusy(true)
     setMsg(null)
     const { error } = await supabase.rpc('cancel_booking', { p_appointment: id, p_phone: normPhone(phone) })
@@ -145,106 +147,134 @@ export default function BookingDone() {
   )
 
   return (
-    <div className="page stack">
-      <div className="stack tight">
-        <StatusBadge status={b.status} />
-        <h1>{active ? 'Tu lugar está reservado' : b.status === 'cancelled' ? 'Reserva cancelada' : 'Tu reserva'}</h1>
-      </div>
+    <div className="site">
+      <SiteHeader back={{ to: profile?.role === 'client' ? '/cuenta' : '/', label: profile?.role === 'client' ? 'Ir a mi cuenta' : 'Ir al inicio' }} />
+      <main className="wrap page-pad">
+        <div className="done-grid">
+          <div className="stack">
+            <div className="stack tight">
+              <h1>{active ? 'Tu lugar está reservado' : b.status === 'cancelled' ? 'Reserva cancelada' : 'Tu reserva'}</h1>
+              {active && <p className="ink2">{b.mine ? 'La encuentras siempre en tu cuenta.' : 'Guarda este enlace: con él puedes ver, pagar o cancelar tu reserva.'} Llega unos minutos antes.</p>}
+            </div>
 
-      <div className="list">
-        <div className="item" style={{ alignItems: 'flex-start' }}>
-          <div className="grow">
-            <div className="title" style={{ fontSize: '1.15rem' }}>{dateTimeLabel(b.starts_at)}</div>
-            <div className="sub">Con {b.barber}</div>
-          </div>
-        </div>
-        {b.services.map((s, i) => (
-          <div key={i} className="item" style={{ minHeight: 52 }}>
-            <span className="grow">{s.name} <span className="muted small">unos {mins(s.minutes)}</span></span>
-            <span className="price">{money(s.price)}</span>
-          </div>
-        ))}
-        <div className="item" style={{ minHeight: 52 }}>
-          <b className="grow">Total a pagar</b>
-          <b className="price">{money(b.total_price)}</b>
-        </div>
-      </div>
-
-      {active && !b.mine && <p className="muted small">Guarda este enlace: con él puedes ver o cancelar tu reserva. Llega unos minutos antes.</p>}
-      {msg && <Alert tone={msg.ok ? 'ok' : 'bad'}>{msg.text}</Alert>}
-
-      {profile?.role === 'client' && !b.mine && !b.linked && (
-        <button className="btn block" disabled={busy} onClick={() => void claim()}>Guardar esta reserva en mi cuenta</button>
-      )}
-      {!profile && (
-        <p className="ink2 small"><Link to="/cuenta">Crea tu cuenta</Link> para ver todas tus reservas y tu tarjeta de sellos en un solo lugar.</p>
-      )}
-
-      {active && (
-        <button className="btn block" onClick={() => downloadIcs({
-          id: b.id, start: b.starts_at, end: b.ends_at,
-          title: `Corte en ${settings?.name ?? 'Bunny Barber Studio'}`,
-          description: `${b.services.map((s) => s.name).join(' + ')} con ${b.barber}. Reserva: ${window.location.href}`,
-          location: settings?.address,
-        })}><IconCalendar size={20} />Agregar a mi calendario</button>
-      )}
-
-      {active && pushSupported() && !reminded && (
-        <button className="btn block" onClick={() => void remind()}><IconBell size={20} />Avisarme {settings?.reminder_minutes ?? 30} min antes</button>
-      )}
-
-      {b.status === 'completed' && (
-        b.stars ? (
-          <p className="ink2 row" style={{ gap: 4 }}>Tu calificación:{Array.from({ length: b.stars }, (_, i) => <IconStar key={i} size={18} filled style={{ color: 'var(--warn)' }} />)}</p>
-        ) : (
-          <form className="panel stack" onSubmit={rate} noValidate>
-            <h2>¿Cómo te fue con {b.barber.split(' ')[0]}?</h2>
-            <div className={`stack tight ${errors.stars ? 'field invalid' : ''}`}>
-              <div className="row" role="radiogroup" aria-label="Calificación">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={`${n} ${n === 1 ? 'estrella' : 'estrellas'}`}
-                    className="btn icon ghost" style={{ color: n <= stars ? 'var(--warn)' : 'var(--muted)' }} onClick={() => { setStars(n); clear('stars') }}>
-                    <IconStar size={30} filled={n <= stars} />
-                  </button>
+            <article className="ticket">
+              <div className="ticket-head">
+                <span className="badge" style={{ background: 'rgba(201,149,90,.16)', color: 'var(--brand)' }}><StatusLabel status={b.status} /></span>
+                <div className="ticket-when">{dateTimeLabel(b.starts_at)}</div>
+                <span style={{ opacity: 0.75 }}>Con {b.barber} · {settings?.name ?? 'Bunny Barber Studio'}</span>
+              </div>
+              <div className="ticket-body">
+                {b.services.map((s, i) => (
+                  <div key={i} className="item">
+                    <span className="grow">{s.name} <span className="muted small">· unos {mins(s.minutes)}</span></span>
+                    <span className="price">{money(s.price)}</span>
+                  </div>
                 ))}
               </div>
-              {errors.stars && <GroupError>{errors.stars}</GroupError>}
-            </div>
-            <Field label="Comentario (opcional)" hint="Máximo 500 caracteres."><textarea rows={2} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} /></Field>
-            {phoneField}
-            <button className="btn primary block" disabled={busy}>Enviar calificación</button>
-          </form>
-        )
-      )}
+              <div className="ticket-cut" aria-hidden />
+              <div className="item">
+                <b className="grow">Total a pagar</b>
+                <b className="price" style={{ fontSize: '1.3rem' }}>{money(b.total_price)}</b>
+              </div>
+              {settings?.address && <div className="item small ink2" style={{ borderTop: '1px solid var(--line)', minHeight: 52 }}>{settings.address}</div>}
+            </article>
 
-      {b.card_token && <Link className="btn block" to={`/tarjeta/${b.card_token}`}>Ver mi tarjeta de sellos</Link>}
+            {msg && <Alert tone={msg.ok ? 'ok' : 'bad'}>{msg.text}</Alert>}
 
-      {active && (
-        <>
-          {!payOpen && phoneField}
-          {!payOpen ? (
-            <button className="btn block" onClick={() => setPayOpen(true)}>Pagar por adelantado con QR</button>
-          ) : (
-            <form className="panel stack" onSubmit={sendProof} noValidate>
-              <h3>Pago por adelantado</h3>
-              <p className="ink2 small">Es opcional: también puedes pagar en el local. Escanea el QR, paga y sube la foto del comprobante.</p>
-              {qr
-                ? <img src={qr} alt="QR de pago de la barbería" style={{ width: '100%', maxWidth: 240, margin: '0 auto', borderRadius: 12, background: '#fff', padding: 8 }} />
-                : <Alert tone="info">La barbería todavía no subió su QR. Paga en el local.</Alert>}
-              <Field label="Monto que pagaste (Bs)" error={errors.amount} hint={`Si lo dejas vacío, se toma el total: ${money(b.total_price)}.`}>
-                <input type="number" inputMode="decimal" min="1" step="0.5" value={amount} placeholder={String(b.total_price)} onChange={(e) => { setAmount(e.target.value); clear('amount') }} />
-              </Field>
-              <Field label="Foto del comprobante" error={errors.file} hint="Foto o PDF de hasta 5 MB.">
-                <input type="file" accept="image/*,application/pdf" onChange={(e) => { setFile(e.target.files?.[0] ?? null); clear('file') }} />
-              </Field>
-              {phoneField}
-              <button className="btn primary block" disabled={busy}><IconUpload size={20} />Enviar comprobante</button>
-            </form>
-          )}
-          <button className="btn danger ghost block" disabled={busy} onClick={() => void cancel()}>Cancelar mi reserva</button>
-        </>
-      )}
-      <Link className="btn ghost block" to={profile?.role === 'client' ? '/cuenta' : '/'}>{profile?.role === 'client' ? 'Ir a mi cuenta' : 'Ir al inicio'}</Link>
+            {b.status === 'completed' && (
+              b.stars ? (
+                <p className="ink2 row" style={{ gap: 4 }}>Tu calificación:{Array.from({ length: b.stars }, (_, i) => <IconStar key={i} size={18} filled style={{ color: 'var(--copper)' }} />)}</p>
+              ) : (
+                <form className="panel stack" onSubmit={rate} noValidate>
+                  <h2>¿Cómo te fue con {b.barber.split(' ')[0]}?</h2>
+                  <div className={`stack tight ${errors.stars ? 'field invalid' : ''}`}>
+                    <div className="row" role="radiogroup" aria-label="Calificación">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={`${n} ${n === 1 ? 'estrella' : 'estrellas'}`}
+                          className="btn icon ghost" style={{ color: n <= stars ? 'var(--copper)' : 'var(--muted)' }} onClick={() => { setStars(n); clear('stars') }}>
+                          <IconStar size={30} filled={n <= stars} />
+                        </button>
+                      ))}
+                    </div>
+                    {errors.stars && <GroupError>{errors.stars}</GroupError>}
+                  </div>
+                  <Field label="Comentario (opcional)" hint="Máximo 500 caracteres."><textarea rows={2} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} /></Field>
+                  {phoneField}
+                  <button className="btn primary block" disabled={busy}>Enviar calificación</button>
+                </form>
+              )
+            )}
+          </div>
+
+          <aside className="stack">
+            {(active || b.card_token || (profile?.role === 'client' && !b.mine && !b.linked) || !profile) && (
+              <div className="panel stack">
+                <h3>{active ? 'Tu cita' : 'Opciones'}</h3>
+                {profile?.role === 'client' && !b.mine && !b.linked && (
+                  <button className="btn block" disabled={busy} onClick={() => void claim()}>Guardar esta reserva en mi cuenta</button>
+                )}
+                {active && (
+                  <button className="btn block" onClick={() => downloadIcs({
+                    id: b.id, start: b.starts_at, end: b.ends_at,
+                    title: `Corte en ${settings?.name ?? 'Bunny Barber Studio'}`,
+                    description: `${b.services.map((s) => s.name).join(' + ')} con ${b.barber}. Reserva: ${window.location.href}`,
+                    location: settings?.address,
+                  })}><IconCalendar size={20} />Agregar a mi calendario</button>
+                )}
+                {active && pushSupported() && !reminded && (
+                  <button className="btn block" onClick={() => void remind()}><IconBell size={20} />Avisarme {settings?.reminder_minutes ?? 30} min antes</button>
+                )}
+                {b.card_token && <Link className="btn block" to={`/tarjeta/${b.card_token}`}><IconGift size={20} />Ver mi tarjeta de sellos</Link>}
+                {!profile && (
+                  <p className="ink2 small"><Link to="/cuenta">Crea tu cuenta</Link> para ver todas tus reservas y tu tarjeta de sellos en un solo lugar.</p>
+                )}
+              </div>
+            )}
+
+            {active && (
+              <>
+                {!payOpen ? (
+                  <div className="panel stack">
+                    <h3>Pago por adelantado</h3>
+                    <p className="ink2 small">Es opcional: también puedes pagar en el local.</p>
+                    <button className="btn primary block" onClick={() => setPayOpen(true)}>Pagar con QR</button>
+                  </div>
+                ) : (
+                  <form className="panel stack" onSubmit={sendProof} noValidate>
+                    <h3>Pago por adelantado</h3>
+                    <p className="ink2 small">Es opcional: también puedes pagar en el local. Escanea el QR, paga y sube la foto del comprobante.</p>
+                    {qr
+                      ? <img src={qr} alt="QR de pago de la barbería" style={{ width: '100%', maxWidth: 240, margin: '0 auto', borderRadius: 12, background: '#fff', padding: 8 }} />
+                      : <Alert tone="info">La barbería todavía no subió su QR. Paga en el local.</Alert>}
+                    <Field label="Monto que pagaste (Bs)" error={errors.amount} hint={`Si lo dejas vacío, se toma el total: ${money(b.total_price)}.`}>
+                      <input type="number" inputMode="decimal" min="1" step="0.5" value={amount} placeholder={String(b.total_price)} onChange={(e) => { setAmount(e.target.value); clear('amount') }} />
+                    </Field>
+                    <Field label="Foto del comprobante" error={errors.file} hint="Foto o PDF de hasta 5 MB.">
+                      <input type="file" accept="image/*,application/pdf" onChange={(e) => { setFile(e.target.files?.[0] ?? null); clear('file') }} />
+                    </Field>
+                    {phoneField}
+                    <div className="row">
+                      <button type="button" className="btn ghost" onClick={() => setPayOpen(false)}>Cerrar</button>
+                      <button className="btn primary grow" disabled={busy}><IconUpload size={20} />Enviar comprobante</button>
+                    </div>
+                  </form>
+                )}
+                <div className="panel stack">
+                  <h3>¿No puedes venir?</h3>
+                  {!payOpen && phoneField}
+                  <button className="btn danger block" disabled={busy} onClick={() => void cancel()}>Cancelar mi reserva</button>
+                </div>
+              </>
+            )}
+            <Link className="btn ghost block" to={profile?.role === 'client' ? '/cuenta' : '/'}>{profile?.role === 'client' ? 'Ir a mi cuenta' : 'Ir al inicio'}</Link>
+          </aside>
+        </div>
+      </main>
     </div>
   )
 }
+
+const LABELS: Record<Status, string> = {
+  held: 'Retenida', pending: 'Pendiente', confirmed: 'Confirmada', in_progress: 'En curso', completed: 'Terminada', cancelled: 'Cancelada', no_show: 'No llegó',
+}
+function StatusLabel({ status }: { status: Status }) { return <>{LABELS[status]}</> }

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase, errMsg, publicUrl } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { Barber, CatalogItem } from '../lib/types'
 import { addDays, dateTimeLabel, dayLabel, mins, money, normPhone, time, todayStr } from '../lib/format'
 import { Alert, Empty, Field, GroupError, Spinner, initials } from '../components/ui'
 import { clean, focusFirstError, isValid, personName, phoneBO, type Errors } from '../lib/validate'
-import { IconCalendar, IconCheck, IconChevronLeft, IconChevronRight, IconStar } from '../components/icons'
+import { IconCalendar, IconCheck, IconChevronRight, IconClock, IconStar } from '../components/icons'
+import { SiteHeader } from '../components/site'
 
 type Hold = { id: string; expires: number; total: number; startsAt: string }
 
@@ -197,6 +198,15 @@ export default function Booking() {
     }
   }
 
+  const goSlots = () => {
+    if (!picked.length) return setServicesError('Elige al menos un servicio para ver los horarios')
+    setServicesError('')
+    setStep(2)
+  }
+
+  // Al cambiar de paso se vuelve arriba, para ver el título del paso nuevo
+  useEffect(() => { window.scrollTo({ top: 0 }) }, [step])
+
   const back = async () => {
     setError('')
     if (step === 3) {
@@ -206,167 +216,189 @@ export default function Booking() {
   }
 
   const titles = ['¿Con quién te cortas?', '¿Qué te hacemos?', '¿Cuándo vienes?', 'Confirma tu reserva']
+  const stepNames = ['Barbero', 'Servicios', 'Horario', 'Confirmar']
+  const who = anyBarber && !barber ? 'El primero libre' : barber?.full_name
+
+  const summary = (
+    <aside className="book-aside" aria-label="Resumen de tu reserva">
+      <div className="summary">
+        <div className="summary-head"><h2>Tu reserva</h2></div>
+        <dl>
+          <div><dt>Barbero</dt><dd>{who ?? <span className="muted">Por elegir</span>}</dd></div>
+          <div><dt>Servicios</dt><dd>{chosen.length ? chosen.map((c) => <span key={c.service_id} style={{ display: 'block' }}>{c.name}</span>) : <span className="muted">Por elegir</span>}</dd></div>
+          <div><dt>Duración</dt><dd>{totalMin ? `Unos ${mins(totalMin)}` : '—'}</dd></div>
+          <div><dt>Día y hora</dt><dd style={{ textTransform: 'capitalize' }}>{hold ? dateTimeLabel(hold.startsAt) : <span className="muted" style={{ textTransform: 'none' }}>Por elegir</span>}</dd></div>
+        </dl>
+        <div className="summary-total"><span className="ink2">Total</span><b>{money(totalPrice)}</b></div>
+      </div>
+      <p className="muted small" style={{ marginTop: 12 }}>Pagas en el local o por adelantado con QR. Puedes cancelar desde el enlace de tu reserva.</p>
+    </aside>
+  )
 
   return (
-    <div className="page stack">
-      <div className="row between">
-        {step === 0
-          ? <Link to="/" className="btn icon ghost" aria-label="Volver al inicio"><IconChevronLeft /></Link>
-          : <button className="btn icon ghost" onClick={() => void back()} aria-label="Paso anterior"><IconChevronLeft /></button>}
-        <span className="muted small">Paso {step + 1} de 4</span>
-      </div>
-      <div className="steps" aria-hidden>{[0, 1, 2, 3].map((i) => <i key={i} className={i <= step ? 'on' : ''} />)}</div>
-      <h1>{titles[step]}</h1>
+    <div className="site">
+      <SiteHeader back={step === 0 ? { to: '/', label: 'Volver al inicio' } : { onClick: () => void back(), label: 'Paso anterior' }} />
+      <main className="wrap page-pad">
+        <div className="book">
+          <div className="book-main stack">
+            <ol className="stepper" aria-label={`Paso ${step + 1} de 4`}>
+              {stepNames.map((n, i) => <li key={n} className={`${i <= step ? 'on' : ''} ${i === step ? 'cur' : ''}`} aria-current={i === step ? 'step' : undefined}><span>{i + 1}. {n}</span></li>)}
+            </ol>
+            <h1>{titles[step]}</h1>
 
-      {error && <Alert tone="bad">{error}</Alert>}
+            {error && <Alert tone="bad">{error}</Alert>}
 
-      {step === 0 && (
-        !barbers ? <Spinner /> : barbers.length === 0 ? (
-          <div className="panel"><Empty title="Aún no hay barberos con agenda">Vuelve a intentarlo más tarde o llama a la barbería.</Empty></div>
-        ) : (
-          <div className="list">
-            {barbers.length > 1 && (
-              <button className="item" onClick={() => void chooseAny()}>
-                <span className="monogram" aria-hidden>?</span>
-                <span className="grow"><span className="title">El primero que esté libre</span><span className="sub" style={{ display: 'block' }}>Te mostramos el horario más cercano con cualquier barbero</span></span>
-                <IconChevronRight className="muted" />
-              </button>
+            {step === 0 && (
+              !barbers ? <Spinner /> : barbers.length === 0 ? (
+                <div className="panel"><Empty title="Aún no hay barberos con agenda">Vuelve a intentarlo más tarde o llama a la barbería.</Empty></div>
+              ) : (
+                <div className="pick-grid">
+                  {barbers.length > 1 && (
+                    <button className="pick featured" onClick={() => void chooseAny()}>
+                      <span className="coin-mono sm" aria-hidden>?</span>
+                      <span className="pick-title">El primero que esté libre</span>
+                      <span className="pick-sub">Te mostramos el horario más cercano con cualquier barbero.</span>
+                      <span className="pick-foot"><span className="svc-go">Elegir<IconChevronRight size={16} /></span></span>
+                    </button>
+                  )}
+                  {barbers.map((b) => (
+                    <button key={b.id} className="pick" onClick={() => void chooseBarber(b)}>
+                      <span className="coin-mono sm" aria-hidden>{initials(b.full_name)}</span>
+                      <span className="pick-title">{b.full_name}</span>
+                      <span className="pick-sub row" style={{ gap: 4 }}>
+                        {b.rating != null && Number(b.ratings_count) > 0
+                          ? <><IconStar size={15} filled style={{ color: 'var(--copper)' }} />{Number(b.rating).toFixed(1)} · {b.ratings_count} {Number(b.ratings_count) === 1 ? 'opinión' : 'opiniones'}</>
+                          : 'Barbero del estudio'}
+                      </span>
+                      {!!b.photos?.length && (
+                        <span className="thumbs">{b.photos.map((p) => <img key={p} src={publicUrl(p) ?? ''} alt="" loading="lazy" />)}</span>
+                      )}
+                      <span className="pick-foot"><span className="svc-go">Ver sus horarios<IconChevronRight size={16} /></span></span>
+                    </button>
+                  ))}
+                </div>
+              )
             )}
-            {barbers.map((b) => (
-              <button key={b.id} className="item" onClick={() => void chooseBarber(b)} style={{ alignItems: b.photos?.length ? 'flex-start' : 'center' }}>
-                <span className="monogram" aria-hidden>{initials(b.full_name)}</span>
-                <span className="grow stack tight" style={{ minWidth: 0 }}>
-                  <span className="title">{b.full_name}</span>
-                  {b.rating != null && Number(b.ratings_count) > 0 && (
-                    <span className="sub row" style={{ gap: 4 }}>
-                      <IconStar size={15} filled style={{ color: 'var(--copper)' }} />{Number(b.rating).toFixed(1)} de {b.ratings_count} {Number(b.ratings_count) === 1 ? 'opinión' : 'opiniones'}
-                    </span>
-                  )}
-                  {!!b.photos?.length && (
-                    <span className="thumbs">{b.photos.map((p) => <img key={p} src={publicUrl(p) ?? ''} alt="" loading="lazy" />)}</span>
-                  )}
-                </span>
-                <IconChevronRight className="muted" />
-              </button>
-            ))}
-          </div>
-        )
-      )}
 
-      {step === 1 && (
-        <>
-          <p className="ink2">{anyBarber ? 'Con el primero que esté libre' : `Con ${barber?.full_name}`}. Puedes elegir varios servicios.</p>
-          {!catalog ? <Spinner rows={4} /> : (
-            <div className="list">
-              {catalog.map((c) => {
-                const on = picked.includes(c.service_id)
-                return (
-                  <button key={c.service_id} className="item" aria-pressed={on}
-                    onClick={() => { setServicesError(''); setPicked(on ? picked.filter((x) => x !== c.service_id) : [...picked, c.service_id]) }}>
-                    <span className="tick"><IconCheck size={16} strokeWidth={2.5} /></span>
-                    <span className="grow">
-                      <span className="title">{c.name}</span>
-                      <span className="sub" style={{ display: 'block' }}>Unos {mins(c.minutes)}</span>
-                    </span>
-                    <span className="price">{money(c.price)}</span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
-          {servicesError && <GroupError>{servicesError}</GroupError>}
-          <div className="sumbar">
-            <div className="grow">
-              <div className="total">{money(totalPrice)}</div>
-              <div className="muted small">{chosen.length ? `Unos ${mins(totalMin)}` : 'Elige al menos uno'}</div>
-            </div>
-            <button className="btn primary" onClick={() => {
-              if (!picked.length) return setServicesError('Elige al menos un servicio para ver los horarios')
-              setServicesError('')
-              setStep(2)
-            }}>Ver horarios</button>
-          </div>
-        </>
-      )}
+            {step === 1 && (
+              <>
+                <p className="ink2">{anyBarber ? 'Con el primero que esté libre' : `Con ${barber?.full_name}`}. Puedes elegir varios servicios.</p>
+                {!catalog ? <Spinner rows={4} /> : (
+                  <div className="pick-grid">
+                    {catalog.map((c) => {
+                      const on = picked.includes(c.service_id)
+                      return (
+                        <button key={c.service_id} className="pick" aria-pressed={on}
+                          onClick={() => { setServicesError(''); setPicked(on ? picked.filter((x) => x !== c.service_id) : [...picked, c.service_id]) }}>
+                          <span className="tick"><IconCheck size={16} strokeWidth={2.5} /></span>
+                          <span className="pick-title">{c.name}</span>
+                          {c.description && <span className="pick-sub">{c.description}</span>}
+                          <span className="pick-foot">
+                            <span className="pick-sub row" style={{ gap: 4 }}><IconClock size={15} />Unos {mins(c.minutes)}</span>
+                            <b className="price num">{money(c.price)}</b>
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+                {servicesError && <GroupError>{servicesError}</GroupError>}
+                <div className="sumbar">
+                  <div className="grow">
+                    <div className="total">{money(totalPrice)}</div>
+                    <div className="muted small">{chosen.length ? `Unos ${mins(totalMin)}` : 'Elige al menos uno'}</div>
+                  </div>
+                  <button className="btn primary" onClick={goSlots}>Ver horarios</button>
+                </div>
+                <div className="book-desk-next">
+                  <button className="btn primary lg" onClick={goSlots}>Ver horarios<IconChevronRight size={18} /></button>
+                </div>
+              </>
+            )}
 
-      {step === 2 && anyBarber && (
-        <>
-          <p className="ink2">{chosen.map((c) => c.name.toLowerCase()).join(' y ')}, unos {mins(totalMin)}.</p>
-          {first === undefined ? <Spinner rows={2} /> : first === null ? (
-            <div className="panel"><Empty icon={<IconCalendar size={28} />} title="No hay horarios libres en los próximos días">Prueba eligiendo un barbero o llama a la barbería.</Empty></div>
-          ) : (
-            <div className="panel stack">
-              <span className="muted small">Lo más pronto posible</span>
-              <b style={{ fontSize: '1.2rem' }}>{dateTimeLabel(first.slot_start)}</b>
-              <span className="ink2">con {first.full_name}</span>
-              <button className="btn primary block" disabled={busy} onClick={() => void pickSlot(first.slot_start, { id: first.barber_id, full_name: first.full_name, avatar_url: null })}>Reservar este horario</button>
-            </div>
-          )}
-          <button className="btn ghost block" onClick={() => { setAnyBarber(false); setStep(0) }}>Prefiero elegir barbero y hora</button>
-        </>
-      )}
+            {step === 2 && anyBarber && (
+              <>
+                <p className="ink2">{chosen.map((c) => c.name.toLowerCase()).join(' y ')}, unos {mins(totalMin)}.</p>
+                {first === undefined ? <Spinner rows={2} /> : first === null ? (
+                  <div className="panel"><Empty icon={<IconCalendar size={28} />} title="No hay horarios libres en los próximos días">Prueba eligiendo un barbero o llama a la barbería.</Empty></div>
+                ) : (
+                  <div className="panel stack">
+                    <span className="muted small">Lo más pronto posible</span>
+                    <b style={{ fontSize: '1.3rem', textTransform: 'capitalize' }}>{dateTimeLabel(first.slot_start)}</b>
+                    <span className="ink2">con {first.full_name}</span>
+                    <button className="btn primary block" disabled={busy} onClick={() => void pickSlot(first.slot_start, { id: first.barber_id, full_name: first.full_name, avatar_url: null })}>Reservar este horario</button>
+                  </div>
+                )}
+                <button className="btn ghost block" onClick={() => { setAnyBarber(false); setStep(0) }}>Prefiero elegir barbero y hora</button>
+              </>
+            )}
 
-      {step === 2 && !anyBarber && (
-        <>
-          <p className="ink2">{barber?.full_name}, {chosen.map((c) => c.name.toLowerCase()).join(' y ')}, unos {mins(totalMin)}.</p>
-          <div className="days" role="tablist" aria-label="Día">
-            {days.map((d) => (
-              <button key={d} role="tab" aria-selected={d === date} className="day" onClick={() => setDate(d)}>
-                <span className="dw">{d === todayStr() ? 'Hoy' : dayLabel(d, { weekday: 'short' }).replace('.', '')}</span>
-                <span className="dn">{Number(d.slice(8))}</span>
-              </button>
-            ))}
-          </div>
-          {slots === null ? <Spinner rows={2} /> : slots.length === 0 ? (
-            <div className="panel">
-              <Empty icon={<IconCalendar size={28} />} title={`Sin horarios libres el ${dayLabel(date, { weekday: 'long', day: 'numeric' })}`}>
-                Prueba otro día o elige a otro barbero.
-              </Empty>
-            </div>
-          ) : grouped.map(([part, list]) => (
-            <section key={part} className="slot-group">
-              <h3>{part}</h3>
-              <div className="slots">
-                {list.map((s) => <button key={s} className="slot" disabled={busy} onClick={() => void pickSlot(s)}>{time(s)}</button>)}
-              </div>
-            </section>
-          ))}
-        </>
-      )}
+            {step === 2 && !anyBarber && (
+              <>
+                <p className="ink2">{barber?.full_name}, {chosen.map((c) => c.name.toLowerCase()).join(' y ')}, unos {mins(totalMin)}.</p>
+                <div className="days" role="tablist" aria-label="Día">
+                  {days.map((d) => (
+                    <button key={d} role="tab" aria-selected={d === date} className="day" onClick={() => setDate(d)}>
+                      <span className="dw">{d === todayStr() ? 'Hoy' : dayLabel(d, { weekday: 'short' }).replace('.', '')}</span>
+                      <span className="dn">{Number(d.slice(8))}</span>
+                    </button>
+                  ))}
+                </div>
+                {slots === null ? <Spinner rows={2} /> : slots.length === 0 ? (
+                  <div className="panel">
+                    <Empty icon={<IconCalendar size={28} />} title={`Sin horarios libres el ${dayLabel(date, { weekday: 'long', day: 'numeric' })}`}>
+                      Prueba otro día o elige a otro barbero.
+                    </Empty>
+                  </div>
+                ) : grouped.map(([part, list]) => (
+                  <section key={part} className="slot-group">
+                    <h3>{part}</h3>
+                    <div className="slots">
+                      {list.map((s) => <button key={s} className="slot" disabled={busy} onClick={() => void pickSlot(s)}>{time(s)}</button>)}
+                    </div>
+                  </section>
+                ))}
+              </>
+            )}
 
-      {step === 3 && hold && (
-        <form className="stack" onSubmit={confirm} noValidate>
-          <div className="panel stack tight">
-            <div className="row">
-              <span className="monogram" aria-hidden>{initials(barber?.full_name ?? '')}</span>
-              <div className="grow">
-                <div className="title" style={{ fontWeight: 650 }}>{dateTimeLabel(hold.startsAt)}</div>
-                <div className="muted small">Con {barber?.full_name}</div>
-              </div>
-            </div>
-            <div className="row between small" style={{ marginTop: 6 }}>
-              <span className="ink2">{chosen.map((c) => c.name).join(' + ')}</span>
-              <b className="num">{money(totalPrice)}</b>
-            </div>
+            {step === 3 && hold && (
+              <form className="stack" onSubmit={confirm} noValidate>
+                <div className="panel stack tight">
+                  <div className="row">
+                    <span className="coin-mono sm" aria-hidden>{initials(barber?.full_name ?? '')}</span>
+                    <div className="grow">
+                      <div className="title" style={{ fontWeight: 650, textTransform: 'capitalize' }}>{dateTimeLabel(hold.startsAt)}</div>
+                      <div className="muted small">Con {barber?.full_name}</div>
+                    </div>
+                  </div>
+                  <div className="row between small" style={{ marginTop: 6 }}>
+                    <span className="ink2">{chosen.map((c) => c.name).join(' + ')}</span>
+                    <b className="num">{money(totalPrice)}</b>
+                  </div>
+                </div>
+                {expired
+                  ? <Alert tone="warn">Se acabó el tiempo y el horario quedó libre otra vez. Elige otro.</Alert>
+                  : <HoldTimer hold={hold} onEnd={() => setExpired(true)} />}
+                {expired ? (
+                  <button type="button" className="btn primary block" onClick={() => void back()}>Elegir otro horario</button>
+                ) : (
+                  <>
+                    <Field label="Tu nombre" error={errors.name}>
+                      <input value={name} onChange={(e) => { setName(e.target.value); setErrors({ ...errors, name: '' }) }} autoComplete="name" />
+                    </Field>
+                    <Field label="Tu celular" error={errors.phone} hint="Lo usamos para avisarte y para que puedas cancelar.">
+                      <input value={phone} onChange={(e) => { setPhone(e.target.value); setErrors({ ...errors, phone: '' }) }} inputMode="tel" autoComplete="tel" placeholder="70012345" />
+                    </Field>
+                    <button className="btn gold lg block" disabled={busy}>{busy ? 'Confirmando…' : 'Confirmar reserva'}</button>
+                    <p className="muted small center">Al confirmar recibes un enlace para ver, pagar o cancelar tu cita.</p>
+                  </>
+                )}
+              </form>
+            )}
           </div>
-          {expired
-            ? <Alert tone="warn">Se acabó el tiempo y el horario quedó libre otra vez. Elige otro.</Alert>
-            : <HoldTimer hold={hold} onEnd={() => setExpired(true)} />}
-          {expired ? (
-            <button type="button" className="btn primary block" onClick={() => void back()}>Elegir otro horario</button>
-          ) : (
-            <>
-              <Field label="Tu nombre" error={errors.name}>
-                <input value={name} onChange={(e) => { setName(e.target.value); setErrors({ ...errors, name: '' }) }} autoComplete="name" />
-              </Field>
-              <Field label="Tu celular" error={errors.phone} hint="Lo usamos para avisarte y para que puedas cancelar.">
-                <input value={phone} onChange={(e) => { setPhone(e.target.value); setErrors({ ...errors, phone: '' }) }} inputMode="tel" autoComplete="tel" placeholder="70012345" />
-              </Field>
-              <button className="btn primary block" disabled={busy}>{busy ? 'Confirmando…' : 'Confirmar reserva'}</button>
-            </>
-          )}
-        </form>
-      )}
+          {summary}
+        </div>
+      </main>
     </div>
   )
 }

@@ -33,3 +33,10 @@ El **canto acuñado**: muescas cobre entre dos filetes, como el borde de la insi
 - Íconos SVG propios de trazo 1.75. Sin emojis, sin etiquetas en mayúsculas sobre títulos.
 - Presionar: `scale(0.97)` en 160ms. Hojas suben en 320ms. `prefers-reduced-motion` quita los desplazamientos.
 - Errores de formulario: borde rojo y mensaje debajo del campo, con el foco en el primero.
+
+## Sitio público y escritorio (`src/site.css`)
+- Contenedor `.wrap` de 1160px. La portada es un sitio completo: barra fija (transparente sobre la portada, sólida al bajar), portada negra con la **moneda** (`.coin-badge`: logo dentro de un canto acuñado que gira muy lento), secciones alternas `.sec` / `.sec.alt` con el mini canto bajo cada título, banda final negra y pie.
+- Botón principal del sitio: `.btn.gold` (cobre con degradado). Sobre fondo negro, secundario `.btn.outline-light`.
+- Reserva: `.stepper` con nombres de pasos, tarjetas `.pick` y resumen `.summary` fijo a la derecha desde 960px. Reserva confirmada como boleto (`.ticket`).
+- Panel del equipo: desde 1024px, barra lateral `.staff-side`; en el celular, barra superior y navegación inferior.
+- Confirmaciones con `useConfirm()` (nunca `window.confirm`).

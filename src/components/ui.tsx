@@ -122,3 +122,34 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     </ToastCtx.Provider>
   )
 }
+
+// --- confirmación con el diseño de la app (en lugar de la ventana nativa del navegador) ---
+type Ask = { title: string; body?: string; ok?: string; cancel?: string; danger?: boolean }
+type ConfirmFn = (q: Ask | string) => Promise<boolean>
+const ConfirmCtx = createContext<ConfirmFn>(async () => false)
+export const useConfirm = () => useContext(ConfirmCtx)
+
+export function ConfirmProvider({ children }: { children: ReactNode }) {
+  const [q, setQ] = useState<(Ask & { resolve: (v: boolean) => void }) | null>(null)
+  const ask = useCallback<ConfirmFn>((a) => new Promise<boolean>((resolve) => {
+    setQ({ ...(typeof a === 'string' ? { title: a } : a), resolve })
+  }), [])
+  const close = useCallback((v: boolean) => {
+    setQ((cur) => { cur?.resolve(v); return null })
+  }, [])
+  const onClose = useCallback(() => close(false), [close])
+  return (
+    <ConfirmCtx.Provider value={ask}>
+      {children}
+      {q && (
+        <Modal title={q.title} onClose={onClose}>
+          {q.body && <p className="ink2">{q.body}</p>}
+          <div className="confirm-actions">
+            <button className="btn" onClick={onClose}>{q.cancel ?? 'No, volver'}</button>
+            <button className={`btn ${q.danger ? 'danger-fill' : 'primary'}`} onClick={() => close(true)} autoFocus>{q.ok ?? 'Sí, continuar'}</button>
+          </div>
+        </Modal>
+      )}
+    </ConfirmCtx.Provider>
+  )
+}

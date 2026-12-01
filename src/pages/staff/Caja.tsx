@@ -3,7 +3,7 @@ import { supabase, errMsg } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import type { PayMethod, PayMode } from '../../lib/types'
 import { addDays, dayLabel, money, todayStr } from '../../lib/format'
-import { Alert, Empty, Field, Spinner, initials, useToast } from '../../components/ui'
+import { Alert, Empty, Field, Spinner, initials, useConfirm, useToast } from '../../components/ui'
 import { clean, focusFirstError, isValid, number, type Errors } from '../../lib/validate'
 import { IconCash, IconX } from '../../components/icons'
 import PaymentsList from './Payments'
@@ -141,6 +141,7 @@ interface Expense { id: string; spent_on: string; category: string; description:
 
 function Expenses() {
   const toast = useToast()
+  const ask = useConfirm()
   const [rows, setRows] = useState<Expense[] | null>(null)
   const [f, setF] = useState({ spent_on: todayStr(), category: 'insumos', description: '', amount: '', method: 'cash' as PayMethod })
   const monthStart = `${todayStr().slice(0, 7)}-01`
@@ -170,7 +171,7 @@ function Expenses() {
     void load()
   }
   const remove = async (id: string) => {
-    if (!confirm('¿Borrar este gasto?')) return
+    if (!(await ask({ title: '¿Borrar este gasto?', body: 'Se quita de la caja y de las finanzas del mes.', ok: 'Sí, borrar', danger: true }))) return
     const { error } = await supabase.from('expenses').delete().eq('id', id)
     if (error) toast(errMsg(error), true)
     else void load()
