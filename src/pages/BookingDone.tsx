@@ -8,7 +8,7 @@ import { Alert, Field, GroupError, Spinner, useConfirm } from '../components/ui'
 import { SiteHeader } from '../components/site'
 import { IconBell, IconCalendar, IconGift, IconStar, IconUpload } from '../components/icons'
 import { downloadIcs } from '../lib/calendar'
-import { enableBookingPush, pushSupported } from '../lib/push'
+import { enableBookingPush, pushBlocked, pushSupported, refreshPushSilently } from '../lib/push'
 import type { Status } from '../lib/types'
 
 interface Booking {
@@ -49,6 +49,14 @@ export default function BookingDone() {
   }, [id])
   useEffect(() => { void load() }, [load])
 
+  // Si este celular ya dio permiso de avisos antes, el recordatorio de esta reserva se activa solo
+  const bookingId = b?.id
+  const isActive = b?.status === 'confirmed' || b?.status === 'pending'
+  useEffect(() => {
+    if (!bookingId || !isActive) return
+    void refreshPushSilently(bookingId).then((ok) => { if (ok) setReminded(true) })
+  }, [bookingId, isActive])
+
   if (b === undefined) return <div className="site"><SiteHeader /><main className="wrap page-pad"><Spinner /></main></div>
   if (b === null) return (
     <div className="site"><SiteHeader /><main className="wrap page-pad stack" style={{ maxWidth: 640 }}>
@@ -66,7 +74,7 @@ export default function BookingDone() {
     try {
       await enableBookingPush(b.id)
       setReminded(true)
-      setMsg({ ok: true, text: `Listo: te avisamos ${settings?.reminder_minutes ?? 30} minutos antes en este celular.` })
+      setMsg(null)
     } catch (e) {
       setMsg({ ok: false, text: errMsg(e) })
     }
@@ -207,6 +215,25 @@ export default function BookingDone() {
           </div>
 
           <aside className="stack">
+            {active && (
+              <div className={`panel stack remind-card ${reminded ? 'on' : ''}`}>
+                <h3 className="row"><IconBell size={20} />{reminded ? 'Recordatorio activado' : '¿Te avisamos antes?'}</h3>
+                {reminded ? (
+                  <p className="ink2 small">Te llega una notificación a este celular {settings?.reminder_minutes ?? 30} minutos antes de tu cita.</p>
+                ) : pushSupported() ? (
+                  pushBlocked() ? (
+                    <p className="ink2 small">Bloqueaste las notificaciones de esta página. Actívalas en los ajustes del navegador (el candado junto a la dirección) y vuelve a tocar el botón.</p>
+                  ) : (
+                    <>
+                      <p className="ink2 small">Te mandamos una notificación a este celular {settings?.reminder_minutes ?? 30} minutos antes. Sin mensajes de texto ni llamadas.</p>
+                      <button className="btn primary block" onClick={() => void remind()}><IconBell size={20} />Sí, avisarme</button>
+                    </>
+                  )
+                ) : (
+                  <p className="ink2 small">En iPhone, agrega esta página a la pantalla de inicio (Compartir → Agregar a inicio) para recibir el aviso. O usa “Agregar a mi calendario”.</p>
+                )}
+              </div>
+            )}
             {(active || b.card_token || (profile?.role === 'client' && !b.mine && !b.linked) || !profile) && (
               <div className="panel stack">
                 <h3>{active ? 'Tu cita' : 'Opciones'}</h3>
@@ -220,9 +247,6 @@ export default function BookingDone() {
                     description: `${b.services.map((s) => s.name).join(' + ')} con ${b.barber}. Reserva: ${window.location.href}`,
                     location: settings?.address,
                   })}><IconCalendar size={20} />Agregar a mi calendario</button>
-                )}
-                {active && pushSupported() && !reminded && (
-                  <button className="btn block" onClick={() => void remind()}><IconBell size={20} />Avisarme {settings?.reminder_minutes ?? 30} min antes</button>
                 )}
                 {b.card_token && <Link className="btn block" to={`/tarjeta/${b.card_token}`}><IconGift size={20} />Ver mi tarjeta de sellos</Link>}
                 {!profile && (

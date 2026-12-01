@@ -8,8 +8,9 @@ import { Alert, Empty, Spinner, StatusBadge, initials } from '../components/ui'
 import { AuthForm } from '../components/AuthForm'
 import { ProfileForm } from '../components/ProfileForm'
 import { QR } from '../components/qr'
+import { enableAccountPush, pushBlocked, pushStatus, pushSupported } from '../lib/push'
 import { AuthShell, SiteHeader } from '../components/site'
-import { IconCalendar, IconChevronRight, IconStar } from '../components/icons'
+import { IconBell, IconCalendar, IconChevronRight, IconStar } from '../components/icons'
 
 interface Row { id: string; starts_at: string; status: Status; total_price: number; barber: string; barber_id: string; services: string; service_ids?: string[] | null; stars?: number | null }
 interface AccountData {
@@ -51,6 +52,16 @@ export default function Account() {
   const [data, setData] = useState<AccountData | null>(null)
   const [error, setError] = useState('')
   const [tab, setTab] = useState<Tab>('reservas')
+  const [push, setPush] = useState<'on' | 'off' | 'na'>('na')
+  const [pushMsg, setPushMsg] = useState('')
+  useEffect(() => {
+    if (!session || !pushSupported()) return
+    void pushStatus().then((s) => setPush(s.account ? 'on' : 'off'))
+  }, [session])
+  const activatePush = async () => {
+    setPushMsg('')
+    try { await enableAccountPush(); setPush('on') } catch (e) { setPushMsg(errMsg(e)) }
+  }
 
   const load = useCallback(async () => {
     if (!session) return setData(null)
@@ -118,6 +129,20 @@ export default function Account() {
             <div className="panel"><Empty icon={<IconCalendar size={28} />} title="No tienes reservas próximas">Elige barbero y horario en un minuto.</Empty></div>
           ) : <Rows rows={data.upcoming} />}
           <div><Link className="btn gold lg" to="/reservar">Reservar un corte</Link></div>
+          {push !== 'na' && (
+            <div className={`panel stack remind-card ${push === 'on' ? 'on' : ''}`} style={{ maxWidth: 560 }}>
+              <h3 className="row"><IconBell size={20} />{push === 'on' ? 'Recordatorios activados' : 'Recordatorios de tus citas'}</h3>
+              {push === 'on'
+                ? <p className="ink2 small">Te avisamos en este celular antes de cada una de tus citas.</p>
+                : pushBlocked()
+                  ? <p className="ink2 small">Las notificaciones están bloqueadas para esta página. Actívalas en los ajustes del navegador.</p>
+                  : <>
+                      <p className="ink2 small">Actívalo una vez y te avisamos antes de cada cita que reserves con tu cuenta.</p>
+                      <button className="btn primary" style={{ alignSelf: 'flex-start' }} onClick={() => void activatePush()}><IconBell size={18} />Activar recordatorios</button>
+                    </>}
+              {pushMsg && <Alert tone="bad">{pushMsg}</Alert>}
+            </div>
+          )}
           <p className="muted small">¿Reservaste antes sin cuenta? Abre el enlace de esa reserva estando dentro de tu cuenta y toca “Guardar esta reserva en mi cuenta”.</p>
         </>
       )}

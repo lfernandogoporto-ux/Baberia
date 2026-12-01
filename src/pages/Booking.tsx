@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase, errMsg, publicUrl } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { Barber, CatalogItem } from '../lib/types'
-import { addDays, dateTimeLabel, dayLabel, mins, money, normPhone, time, todayStr } from '../lib/format'
+import { addDays, cap, dateTimeLabel, dayLabel, mins, money, normPhone, time, todayStr } from '../lib/format'
 import { Alert, Empty, Field, GroupError, Spinner, initials } from '../components/ui'
 import { clean, focusFirstError, isValid, personName, phoneBO, type Errors } from '../lib/validate'
 import { IconCalendar, IconCheck, IconChevronRight, IconClock, IconStar } from '../components/icons'
@@ -227,7 +227,7 @@ export default function Booking() {
           <div><dt>Barbero</dt><dd>{who ?? <span className="muted">Por elegir</span>}</dd></div>
           <div><dt>Servicios</dt><dd>{chosen.length ? chosen.map((c) => <span key={c.service_id} style={{ display: 'block' }}>{c.name}</span>) : <span className="muted">Por elegir</span>}</dd></div>
           <div><dt>Duración</dt><dd>{totalMin ? `Unos ${mins(totalMin)}` : '—'}</dd></div>
-          <div><dt>Día y hora</dt><dd style={{ textTransform: 'capitalize' }}>{hold ? dateTimeLabel(hold.startsAt) : <span className="muted" style={{ textTransform: 'none' }}>Por elegir</span>}</dd></div>
+          <div><dt>Día y hora</dt><dd>{hold ? cap(dateTimeLabel(hold.startsAt)) : <span className="muted">Por elegir</span>}</dd></div>
         </dl>
         <div className="summary-total"><span className="ink2">Total</span><b>{money(totalPrice)}</b></div>
       </div>
@@ -324,7 +324,7 @@ export default function Booking() {
                 ) : (
                   <div className="panel stack">
                     <span className="muted small">Lo más pronto posible</span>
-                    <b style={{ fontSize: '1.3rem', textTransform: 'capitalize' }}>{dateTimeLabel(first.slot_start)}</b>
+                    <b style={{ fontSize: '1.3rem' }}>{cap(dateTimeLabel(first.slot_start))}</b>
                     <span className="ink2">con {first.full_name}</span>
                     <button className="btn primary block" disabled={busy} onClick={() => void pickSlot(first.slot_start, { id: first.barber_id, full_name: first.full_name, avatar_url: null })}>Reservar este horario</button>
                   </div>
@@ -367,7 +367,7 @@ export default function Booking() {
                   <div className="row">
                     <span className="coin-mono sm" aria-hidden>{initials(barber?.full_name ?? '')}</span>
                     <div className="grow">
-                      <div className="title" style={{ fontWeight: 650, textTransform: 'capitalize' }}>{dateTimeLabel(hold.startsAt)}</div>
+                      <div className="title" style={{ fontWeight: 650 }}>{cap(dateTimeLabel(hold.startsAt))}</div>
                       <div className="muted small">Con {barber?.full_name}</div>
                     </div>
                   </div>

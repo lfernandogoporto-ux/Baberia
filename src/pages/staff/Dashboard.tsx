@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState, type ComponentType, type Rea
 import { Link, Navigate } from 'react-router-dom'
 import { supabase, errMsg } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
-import type { DayRow, IncomeRow, Status } from '../../lib/types'
-import { addDays, dayLabel, dayRange, money, time, todayStr } from '../../lib/format'
+import type { AttendanceDay, DayRow, IncomeRow, Status } from '../../lib/types'
+import { STATUS_LABEL, hm } from '../../components/attendance'
+import { addDays, cap, dayLabel, dayRange, money, time, todayStr } from '../../lib/format'
 import { Empty, Spinner, StatusBadge, initials, useToast } from '../../components/ui'
 import {
   IconAlert, IconArrowRight, IconBox, IconCalendar, IconCash, IconChart, IconCheck, IconChevronRight, IconClock,
@@ -32,6 +33,7 @@ interface Data {
   totalClients: number
   closedToday: boolean
   rating: { value: number | null; count: number }
+  attendance: AttendanceDay[] | null
 }
 
 const pct = (now: number, before: number) => (before > 0 ? Math.round(((now - before) / before) * 100) : null)
@@ -66,7 +68,7 @@ export default function Dashboard() {
   const load = useCallback(async () => {
     const t = dayRange(today)
     const m = dayRange(monthStart)
-    const [days, ranking, finance, todayA, monthA, barbers, hours, verify, products, queue, newC, allC, closing, shop] = await Promise.all([
+    const [days, ranking, finance, todayA, monthA, barbers, hours, verify, products, queue, newC, allC, closing, shop, att] = await Promise.all([
       supabase.rpc('income_by_day', { p_from: addDays(today, -59), p_to: today }),
       supabase.rpc('income_summary', { p_from: monthStart, p_to: today }),
       supabase.rpc('finance_summary', { p_from: monthStart, p_to: today }),
@@ -83,6 +85,7 @@ export default function Dashboard() {
       supabase.from('clients').select('id', { count: 'exact', head: true }),
       supabase.from('cash_closings').select('day').eq('day', today).maybeSingle(),
       supabase.rpc('shop_public'),
+      settings?.attendance_enabled ? supabase.rpc('attendance_report', { p_from: today, p_to: today }) : Promise.resolve({ data: null, error: null }),
     ])
     const err = [days, ranking, finance, todayA, monthA, barbers].find((r) => r.error)?.error
     if (err) toast(errMsg(err), true)
@@ -104,8 +107,9 @@ export default function Dashboard() {
       totalClients: allC.count ?? 0,
       closedToday: !!closing.data,
       rating: { value: sp?.rating ?? null, count: sp?.ratings_count ?? 0 },
+      attendance: (att.data as AttendanceDay[] | null) ?? null,
     })
-  }, [today, monthStart, toast])
+  }, [today, monthStart, toast, settings?.attendance_enabled])
 
   useEffect(() => { void load() }, [load])
   // Se mantiene al día solo: cambios en citas, pagos o fila recargan el panel
@@ -116,6 +120,7 @@ export default function Dashboard() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, later)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'payments' }, later)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'queue_entries' }, later)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance' }, later)
       .subscribe()
     return () => { clearTimeout(timer); void supabase.removeChannel(ch) }
   }, [load])
@@ -177,6 +182,12 @@ export default function Dashboard() {
   if (d && stats) {
     if (d.noSchedule.length) alerts.push({ tone: 'bad', icon: IconCalendar, to: '/app/equipo', cta: 'Cargar horario',
       text: `Sin horario cargado: ${d.noSchedule.map((b) => b.full_name.split(' ')[0]).join(', ')}. Los clientes no pueden reservar hasta que se cargue.` })
+    const absent = (d.attendance ?? []).filter((a) => a.status === 'falta')
+    const late = (d.attendance ?? []).filter((a) => a.status === 'tarde')
+    if (absent.length) alerts.push({ tone: 'bad', icon: IconClock, to: '/app/asistencia', cta: 'Ver asistencia',
+      text: `No llegó hoy: ${absent.map((a) => a.name.split(' ')[0]).join(', ')}.` })
+    if (late.length) alerts.push({ tone: 'warn', icon: IconClock, to: '/app/asistencia', cta: 'Ver asistencia',
+      text: `Llegó tarde hoy: ${late.map((a) => `${a.name.split(' ')[0]} (${hm(a.late_minutes)})`).join(', ')}.` })
     if (d.toVerify) alerts.push({ tone: 'warn', icon: IconWallet, to: '/app/caja', cta: 'Revisar',
       text: `${d.toVerify} ${d.toVerify === 1 ? 'comprobante de pago espera' : 'comprobantes de pago esperan'} verificación.` })
     if (d.waiting) alerts.push({ tone: 'warn', icon: IconQueue, to: '/app', cta: 'Ver fila',
@@ -201,7 +212,7 @@ export default function Dashboard() {
     <div className="page dash stack">
       <header className="dash-head">
         <div>
-          <p className="muted small" style={{ textTransform: 'capitalize' }}>{dayLabel(today, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <p className="muted small">{cap(dayLabel(today, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
           <h1>{hello}, {first}</h1>
         </div>
         <div className="row wrap">
@@ -247,6 +258,28 @@ export default function Dashboard() {
               <span className="muted">{d.totalClients} clientes en total</span>
             </Kpi>
           </section>
+
+          {/* Equipo hoy */}
+          {d.attendance && d.attendance.length > 0 && (
+            <section className="panel stack tight">
+              <div className="row between"><h2>Equipo hoy</h2><Link to="/app/asistencia" className="small">Asistencia</Link></div>
+              <div className="att-chips">
+                {d.attendance.map((a) => {
+                  const [label, tone] = STATUS_LABEL[a.status]
+                  return (
+                    <span key={a.staff_id} className="att-chip">
+                      <span className="coin-mono sm" aria-hidden style={{ width: 32, height: 32, fontSize: '0.85rem' }}>{initials(a.name)}</span>
+                      <span>
+                        <b>{a.name.split(' ')[0]}</b>
+                        <small className="muted">{a.is_open ? `En el local desde ${time(a.first_in!)}` : a.first_in ? `Llegó ${time(a.first_in)}${a.last_out ? `, salió ${time(a.last_out)}` : ''}` : a.sched_start ? `Entra ${a.sched_start.slice(0, 5)}` : ''}</small>
+                      </span>
+                      <span className={`badge ${tone}`}>{label}{a.status === 'tarde' ? ` ${hm(a.late_minutes)}` : ''}</span>
+                    </span>
+                  )
+                })}
+              </div>
+            </section>
+          )}
 
           {/* Gráfico */}
           <section className="panel stack dash-chart">

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { time } from '../lib/format'
+import { AttendanceCode, readScreenKey, saveScreenKey } from '../components/attendance'
 
 interface Board {
   shop: string
@@ -14,6 +15,9 @@ interface Board {
 export default function Display() {
   const [b, setB] = useState<Board | null>(null)
   const [now, setNow] = useState(new Date())
+  // Si esta TV está conectada a la asistencia, también muestra el QR para que el equipo marque
+  const [screenKey, setScreenKey] = useState(() => readScreenKey())
+  const unpair = useCallback(() => { saveScreenKey(null); setScreenKey(null) }, [])
 
   useEffect(() => {
     const load = async () => {
@@ -60,6 +64,12 @@ export default function Display() {
           )}
         </section>
       </div>
+      {screenKey && (
+        <aside className="board-qr" aria-label="Asistencia del equipo">
+          <AttendanceCode screenKey={screenKey} size={150} onDenied={unpair} />
+          <span>Equipo: escanea para marcar</span>
+        </aside>
+      )}
     </div>
   )
 }

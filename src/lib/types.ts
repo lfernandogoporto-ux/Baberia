@@ -80,6 +80,11 @@ export interface Settings {
   reactivation_message: string
   queue_enabled: boolean
   attendance_enabled: boolean
+  attendance_mode: AttendanceMode
+  attendance_require_gps: boolean
+  attendance_grace_minutes: number
+  staff_reminder_minutes: number
+  notify_staff_bookings: boolean
   phone: string | null
   whatsapp: string | null
   instagram: string | null
@@ -198,4 +203,24 @@ export interface DayRow {
   day: string
   cuts: number
   total: number
+}
+
+export type AttendanceMode = 'gps' | 'qr_screen' | 'qr_print'
+export type AttendanceStatus = 'a_tiempo' | 'tarde' | 'falta' | 'permiso' | 'pendiente' | 'sin_horario'
+
+export interface AttendanceDay {
+  staff_id: string
+  name: string
+  day: string
+  sched_start: string | null
+  sched_end: string | null
+  first_in: string | null
+  last_out: string | null
+  worked_minutes: number
+  late_minutes: number
+  status: AttendanceStatus
+  auto_closed: boolean
+  edited: boolean
+  is_open: boolean
+  marks: number
 }

@@ -438,3 +438,68 @@ a.kpi:active { transform: scale(0.98); }
 .dash-mini > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
 .dash-mini b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 @media (min-width: 900px) { .kpis { grid-template-columns: repeat(3, 1fr); } }
+
+/* --- Pantalla de asistencia (/marcar) y QR en la TV --- */
+.mark-screen { min-height: 100dvh; display: flex; flex-direction: column; background: radial-gradient(60% 70% at 75% 50%, rgba(201, 149, 90, 0.16), transparent 70%), var(--rail); color: var(--on-rail); }
+.mark-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: calc(18px + env(safe-area-inset-top)) clamp(20px, 4vw, 48px) 16px; }
+.mark-shop { display: flex; align-items: center; gap: 14px; font-family: var(--serif); color: var(--brand); font-size: clamp(1.4rem, 3vw, 2.4rem); }
+.mark-shop img { border-radius: 50%; width: clamp(44px, 5vw, 72px); height: auto; }
+.mark-clock { font-weight: 720; font-stretch: 70%; font-size: clamp(1.8rem, 4vw, 3.4rem); }
+.mark-body { flex: 1; display: grid; gap: clamp(24px, 4vw, 64px); align-items: center; justify-items: center; padding: clamp(20px, 4vw, 48px); }
+@media (min-width: 860px) { .mark-body { grid-template-columns: 1fr auto; justify-items: start; } }
+.mark-copy { display: flex; flex-direction: column; gap: 16px; max-width: 560px; }
+.mark-copy h1 { color: var(--brand); font-size: clamp(2rem, 4.5vw, 3.6rem); }
+.mark-steps { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 10px; font-size: clamp(1.05rem, 2vw, 1.45rem); }
+.mark-steps b { color: var(--brand); font-weight: 650; }
+.mark-muted { color: rgba(243, 231, 213, 0.6); font-size: clamp(0.92rem, 1.5vw, 1.1rem); }
+.code-box { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px; border-radius: 22px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(201, 149, 90, 0.35); }
+.code-count { width: 100%; display: flex; flex-direction: column; gap: 6px; align-items: center; font-size: 0.95rem; color: rgba(243, 231, 213, 0.75); font-variant-numeric: tabular-nums; }
+.code-count .pole-timer { width: 100%; background: rgba(255, 255, 255, 0.08); }
+.code-note { max-width: 360px; font-size: 1.1rem; color: rgba(243, 231, 213, 0.75); }
+.pair-code { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: clamp(24px, 4vw, 44px) clamp(28px, 5vw, 64px); border-radius: 24px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(201, 149, 90, 0.45); }
+.pair-code b { font-family: var(--font); font-weight: 760; font-stretch: 70%; font-size: clamp(3.4rem, 10vw, 7rem); letter-spacing: 0.06em; color: var(--brand); line-height: 1; }
+.pair-label { color: rgba(243, 231, 213, 0.65); font-size: 1.05rem; }
+.board { position: relative; }
+.board-qr { position: fixed; right: 24px; bottom: 24px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 0.95rem; color: rgba(243, 231, 213, 0.8); }
+.board-qr .code-box { padding: 10px; gap: 8px; background: rgba(14, 11, 8, 0.9); }
+.board-qr .code-count { font-size: 0.8rem; }
+
+/* --- Asistencia --- */
+.mark-panel { border-color: color-mix(in srgb, var(--copper) 45%, var(--line)); }
+.att-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+@media (max-width: 560px) { .att-sum { grid-template-columns: 1fr 1fr; } }
+.att-sum > div { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.att-sum span { font-size: 0.82rem; color: var(--ink-2); }
+.att-sum b { font-size: 1.6rem; font-stretch: 78%; font-variant-numeric: tabular-nums; }
+.att-person { gap: 12px; }
+.att-person-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0; background: none; border: 0; text-align: left; cursor: pointer; color: inherit; min-height: 44px; }
+.att-figs { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.att-figs > div { padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
+.att-figs dt { font-size: 0.8rem; color: var(--ink-2); }
+.att-figs dd { margin: 2px 0 0; font-size: 1.25rem; font-weight: 700; font-stretch: 80%; font-variant-numeric: tabular-nums; }
+.att-figs dd small { font-size: 0.8rem; font-weight: 550; }
+.att-figs .warn dd { color: var(--warn); }
+.att-figs .bad dd { color: var(--bad); }
+.mode-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.how-list { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 8px; }
+details summary { cursor: pointer; font-weight: 600; color: var(--teal); padding: 6px 0; }
+.print-qr { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; border: 1px dashed var(--line); border-radius: 14px; }
+@media print {
+  body.print-only-qr * { visibility: hidden !important; }
+  body.print-only-qr .print-qr, body.print-only-qr .print-qr * { visibility: visible !important; }
+  body.print-only-qr .print-qr { position: fixed; inset: 0; justify-content: center; border: 0; color: #000; }
+}
+.att-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.att-chip { display: inline-flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: 12px; background: var(--surface-2); }
+.att-chip > span:nth-child(2) { display: flex; flex-direction: column; line-height: 1.2; }
+.att-chip small { font-size: 0.78rem; }
+@media (max-width: 760px) { .board:has(.board-qr) .board-body { padding-bottom: 290px; } }
+.field-pair { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); align-items: start; }
+.remind-card { border-color: color-mix(in srgb, var(--copper) 55%, var(--line)); background: color-mix(in srgb, var(--copper) 7%, var(--surface)); }
+.remind-card h3 { gap: 8px; }
+.remind-card h3 svg { color: var(--teal); }
+.remind-card.on { border-color: color-mix(in srgb, var(--ok) 50%, var(--line)); background: color-mix(in srgb, var(--ok) 8%, var(--surface)); }
+.remind-card.on h3 svg { color: var(--ok); }
+.push-banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; background: color-mix(in srgb, var(--copper) 12%, var(--surface)); border-bottom: 1px solid var(--line); }
+.push-banner > svg { color: var(--teal); flex: none; }
+.push-banner p { flex: 1; min-width: 200px; font-size: 0.92rem; }

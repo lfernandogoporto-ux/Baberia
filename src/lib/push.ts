@@ -11,6 +11,10 @@ const b64ToBytes = (b64: string) => {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0))
 }
 
+/** El navegador ya dio permiso antes: se puede suscribir sin preguntar de nuevo */
+export const pushGranted = () => pushSupported() && Notification.permission === 'granted'
+export const pushBlocked = () => pushSupported() && Notification.permission === 'denied'
+
 async function subscribe() {
   if (!pushSupported()) throw new Error('Este navegador no permite avisos. En iPhone, primero agrega la app a la pantalla de inicio.')
   const perm = await Notification.requestPermission()
@@ -22,7 +26,7 @@ async function subscribe() {
   return j
 }
 
-/** Avisos para el personal: recordatorio de sus citas */
+/** Avisos ligados a la cuenta abierta: al barbero, sus citas; al cliente con cuenta, todas sus reservas */
 export async function enableStaffPush() {
   const s = await subscribe()
   const { error } = await supabase.rpc('save_push_subscription', { p_endpoint: s.endpoint, p_p256dh: s.keys.p256dh, p_auth: s.keys.auth })
@@ -36,4 +40,36 @@ export async function enableBookingPush(appointmentId: string) {
     p_endpoint: s.endpoint, p_p256dh: s.keys.p256dh, p_auth: s.keys.auth, p_appointment: appointmentId,
   })
   if (error) throw error
+}
+
+export const enableAccountPush = enableStaffPush
+
+/** ¿Este celular ya recibe avisos (de la cuenta o de esta reserva)? Sin preguntar nada al usuario. */
+export async function pushStatus(appointmentId?: string): Promise<{ device: boolean; account: boolean; booking: boolean }> {
+  const none = { device: false, account: false, booking: false }
+  if (!pushGranted()) return none
+  try {
+    const reg = await navigator.serviceWorker.ready
+    const sub = await reg.pushManager.getSubscription()
+    if (!sub) return none
+    const { data } = await supabase.rpc('push_status', { p_endpoint: sub.endpoint, p_appointment: appointmentId ?? null })
+    return (data as typeof none) ?? none
+  } catch {
+    return none
+  }
+}
+
+/**
+ * Si el permiso ya estaba dado, deja este celular al día en silencio (por ejemplo, en un celular nuevo
+ * o si el navegador renovó la suscripción). No muestra ninguna ventana.
+ */
+export async function refreshPushSilently(appointmentId?: string) {
+  if (!pushGranted()) return false
+  try {
+    if (appointmentId) await enableBookingPush(appointmentId)
+    else await enableStaffPush()
+    return true
+  } catch {
+    return false
+  }
 }

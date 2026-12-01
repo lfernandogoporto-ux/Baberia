@@ -1,4 +1,4 @@
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { AuthShell } from '../components/site'
 import { useAuth } from '../lib/auth'
 import { Alert, Spinner } from '../components/ui'
@@ -7,9 +7,10 @@ import { AuthForm } from '../components/AuthForm'
 /** Entrada del equipo (barberos, recepción y administración) */
 export default function Login() {
   const { session, isStaff, isAdmin, loading, settings, profile } = useAuth()
+  const from = (useLocation().state as { from?: string } | null)?.from
 
   if (loading) return <div className="page"><Spinner rows={2} /></div>
-  if (session && isStaff) return <Navigate to={isAdmin ? '/app/panel' : '/app'} replace />
+  if (session && isStaff) return <Navigate to={from?.startsWith('/app') ? from : isAdmin ? '/app/panel' : '/app'} replace />
 
   return (
     <AuthShell

@@ -21,7 +21,7 @@ Abre http://localhost:5173. Las claves de Supabase están en `.env` (ver `.env.e
 
 ## Base de datos
 
-Las migraciones están en `supabase/migrations/` y ya fueron aplicadas al proyecto `barberia-casa` de Supabase.
+Las migraciones están en `supabase/migrations/` y ya fueron aplicadas al proyecto `barberia-casa` de Supabase (hasta la 17, el 30/11/2026). La función `send-reminders` está publicada en su versión 2.
 
 ## Pruebas (patrón AAA: preparar, actuar, comprobar)
 
@@ -30,6 +30,8 @@ npm test
 ```
 
 - **Unitarias** (`src/lib/*.test.ts`, Vitest): validaciones, fechas de Bolivia, dinero, comisiones y archivo de calendario.
+- **Asistencia** (`supabase/tests/attendance.test.sql`): 12 pruebas del control de asistencia (QR que cambia, QR impreso, GPS, conectar la TV, tardanzas, faltas, permisos, salidas olvidadas, correcciones y permisos de cada rol). Se ejecuta igual que la siguiente.
+- **Seguridad y avisos** (`supabase/tests/security_push.test.sql`): 8 pruebas (el visitante no escribe en tablas, secretos cerrados, solo el admin borra clientes, pagos protegidos, un celular con varias reservas, horario que se guarda completo).
 - **Base de datos** (`supabase/tests/database.test.sql`): 20 pruebas de reglas de negocio y seguridad (doble reserva, colchón, faltas, comisiones, caja, stock, sellos, fila, asistencia, cuentas, roles y RLS). Se ejecuta en el editor SQL de Supabase; todo se deshace al terminar y el mensaje final dice cuántas pasaron.
 - **Carga** (`scripts/load-test.mjs`): cientos de personas pidiendo el mismo horario a la vez (debe ganar 1) y miles de consultas públicas. Necesita un barbero con horario: `node scripts/load-test.mjs <barbero_id> <fecha> <servicio_id>`.
 

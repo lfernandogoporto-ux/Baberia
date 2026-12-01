@@ -1,6 +1,6 @@
 // Patrón AAA: preparar, actuar, comprobar
 import { describe, expect, it } from 'vitest'
-import { addDays, dayRange, mins, money, normPhone, time } from './format'
+import { addDays, cap, dayRange, mins, money, normPhone, time } from './format'
 
 describe('normPhone', () => {
   it('antepone 591 a un celular de 8 dígitos y quita símbolos', () => {
@@ -44,5 +44,13 @@ describe('money y mins', () => {
     expect(mins(30)).toBe('30 min')
     expect(mins(60)).toBe('1 h')
     expect(mins(90)).toBe('1 h 30 min')
+  })
+})
+
+describe('cap', () => {
+  it('pone en mayúscula solo la primera letra', () => {
+    // Arrange / Act / Assert
+    expect(cap('lunes, 30 de noviembre')).toBe('Lunes, 30 de noviembre')
+    expect(cap('')).toBe('')
   })
 })

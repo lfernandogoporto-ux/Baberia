@@ -52,8 +52,77 @@ Es la pantalla donde llega el administrador al entrar, y la primera opción del 
 
 Usa solo funciones y tablas que ya existen, así que no hizo falta cambiar la base de datos.
 
+## Control de asistencia del equipo (`/app/asistencia`)
+
+**Formas de marcar** (se elige en Asistencia → Configurar):
+
+| Forma | Qué necesita | Seguridad |
+|---|---|---|
+| **QR en una pantalla** (recomendada) | Una TV con navegador, una tablet, un celular viejo o el celular de recepción abiertos en `/marcar`. El QR cambia cada 30 s. | Alta: una foto del QR deja de servir en segundos. Además se puede pedir la ubicación. |
+| **QR impreso** | Solo una hoja pegada en el local. | Media: además del QR se revisa la ubicación. Si alguien lo fotografía, se cambia con un botón. |
+| **Solo ubicación** | Nada. | Básica: el GPS se puede falsear con apps. |
+
+**Conectar una TV sin escribir enlaces largos:** en la TV se abre `tudominio/marcar` y aparece un código de 6 números. El administrador lo escribe en Asistencia → Configurar → Conectar una pantalla. Solo se hace una vez. `/pantalla` también muestra el QR en una esquina si esa TV está conectada.
+
+- **TV común (sin navegador):** Chromecast, Fire TV Stick o un celular viejo con cable HDMI.
+- **Sin ninguna pantalla:** recepción toca "Mostrar el QR en este celular".
+
+**El barbero marca así:** abre la cámara normal del celular, apunta al QR y toca el enlace. Se marca la llegada o la salida y ve si llegó a tiempo. Si no tenía la sesión abierta, entra y vuelve solo a marcar.
+
+**Qué ve el administrador:**
+- **Hoy:** quién está en el local, quién llegó tarde, quién faltó y a quién aún no le toca.
+- **Reporte del mes:** por persona, días trabajados, horas, tardanzas con minutos, faltas y permisos, con el detalle de cada día. Se descarga para Excel.
+- **Correcciones** con motivo obligatorio. Queda quién corrigió y cuándo. El barbero no puede editar sus marcas.
+- **Salidas olvidadas:** se cierran solas a la hora de salida de su horario y quedan señaladas.
+- **En el panel:** "Equipo hoy" y avisos de tardanzas y faltas.
+
+La puntualidad se compara con el horario de cada uno (Equipo → Horario), con minutos de tolerancia. Los días libres registrados cuentan como permiso, no como falta.
+
+**Pruebas:** `supabase/tests/attendance.test.sql` (12 pruebas). Se corrieron, junto a las 20 de `database.test.sql`, en un Postgres local con todas las migraciones: 32 de 32 OK. Se corrigió además un error de la prueba 9 de comisiones, que usaba la fecha UTC y fallaba cada fin de mes después de las 20:00 de Bolivia.
+
+## Revisión de seguridad en Supabase (30/11/2026, con acceso directo al proyecto)
+
+| Qué se revisó | Resultado |
+|---|---|
+| Seguridad por fila (RLS) en las 26 tablas | ✅ Activa en todas; un visitante sin cuenta no ve nada privado |
+| Archivos (comprobantes, fotos de cortes) | ✅ Privados; solo el equipo los ve. Tamaño y tipo limitados (5 MB, imágenes/PDF) |
+| Perfil del empleado | ✅ Nadie puede subirse el rol, el porcentaje o el sueldo |
+| Funciones públicas | ✅ Cada una revisa el rol por dentro; las internas no se pueden llamar |
+| Dependencias que llegan al navegador | ✅ 0 vulnerabilidades (las 4 "moderadas" son solo de herramientas de compilación) |
+| Captcha de Supabase | ⚠️ **No activarlo**: la app no lo tiene integrado y nadie podría entrar |
+
+**Refuerzos agregados** (`20261130000015_refuerzo_seguridad.sql`):
+- El visitante sin cuenta ya no tiene permiso de escribir directo en ninguna tabla. Antes lo frenaba solo RLS; ahora hay dos capas.
+- Las tablas de secretos quedan cerradas incluso para usuarios con sesión.
+- **Clientes:** solo el administrador puede borrarlos.
+- **Pagos:** un barbero ya no puede cambiar el monto ni tocar un pago ya revisado. Administración y recepción sí, para corregir.
+
+## Recordatorios (`20261130000016_recordatorios.sql` + función `send-reminders` v2)
+
+Antes de esta revisión ya funcionaba el envío cada 5 minutos (288 ejecuciones en 24 h, todas correctas), pero:
+- Había un solo tiempo para cliente y barbero.
+- Un celular quedaba ligado a una sola reserva: la anterior perdía su aviso.
+- El barbero tenía que buscar la opción en "Más".
+
+Ahora:
+- **Tiempos separados:** cliente (por defecto 30 min) y barbero (por defecto 15 min), con atajos en Mi negocio.
+- **Varias reservas por celular.** El cliente con cuenta lo activa una vez y le llega para todas sus citas.
+- **Al reservar,** si el celular ya dio permiso antes, el recordatorio se activa solo.
+- **El barbero ve un aviso** en la app para activarlo y recibe "Nueva reserva" y "Se canceló una reserva".
+- **En iPhone,** los avisos llegan si la app está agregada a la pantalla de inicio.
+
+## Otros arreglos de esta revisión
+
+- **Días libres y permisos:** la base los manejaba, pero no había pantalla. Ahora están en Equipo → Días libres (y en Más → Mis días libres para cada barbero). Bloquean reservas, avisan si ya había citas (con WhatsApp) y cuentan como permiso en la asistencia.
+- **Horario:** se guarda en una sola operación (`20261130000017_horario_atomico.sql`). Antes, un corte de internet al guardar podía dejar al barbero sin horario. Hay atajos de semana típica.
+- **Portada:** el "Hoy" del horario usa la hora de Bolivia.
+- **Prueba de comisiones:** usaba la fecha UTC y fallaba cada fin de mes.
+
+**Pruebas:** 40 de base de datos (`database`, `attendance`, `security_push`) en Postgres local con todas las migraciones, 44 de la app y la función de avisos revisada con TypeScript estricto.
+
 ## Pasos recomendados (en orden)
 
+0. **Aplicar la migración `20261130000014_control_asistencia.sql`** en el editor SQL de Supabase (sin ella, la asistencia nueva no funciona).
 1. **Equipo → tu perfil → Horario**: carga los días y horas de atención. Sin esto no hay reservas.
 2. **Negocio**: llena dirección, WhatsApp, Instagram, Maps, el texto "sobre nosotros" y sube el QR de pago.
 3. **Galería**: sube 6 a 9 fotos de cortes; aparecen en la portada y al elegir barbero.

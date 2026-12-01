@@ -99,7 +99,7 @@ begin
   update appointments set status = 'completed' where id = (r->>'appointment_id')::uuid;
   insert into payments (appointment_id, amount, method, status, received_by) values ((r->>'appointment_id')::uuid, 30, 'cash', 'confirmed', b1);
   -- Act
-  select * into x from commission_report(current_date) where barber_id = b1;
+  select * into x from commission_report((now() at time zone tz)::date) where barber_id = b1;
   -- Assert: 40% de Bs 30
   assert x.revenue = 30 and x.barber_share = 12 and x.shop_share = 18, format('9: comisión mal calculada (%s, %s, %s)', x.revenue, x.barber_share, x.shop_share);
   ok := ok + 1;
@@ -166,7 +166,9 @@ begin
   assert (select count(*) from clients) = 0, '18: anónimo vio clientes';
   assert (select count(*) from appointments) = 0, '18: anónimo vio citas';
   assert (select count(*) from payments) = 0, '18: anónimo vio pagos';
-  assert (select count(*) from app_secrets) = 0, '18: anónimo vio secretos';
+  -- Con el refuerzo de seguridad, leer los secretos ya ni siquiera está permitido (antes devolvía 0 filas)
+  begin n := (select count(*) from app_secrets); exception when insufficient_privilege then n := 0; end;
+  assert n = 0, '18: anónimo vio secretos';
   execute 'reset role';
   ok := ok + 1;
 

@@ -4,9 +4,10 @@ import { useAuth } from '../../lib/auth'
 import { barberShare } from '../../lib/pay'
 import type { BarberService, PayMode, Profile, Role, Service, WorkingHour } from '../../lib/types'
 import { WEEKDAYS, WEEK_ORDER, hhmm, money } from '../../lib/format'
-import { Field, GroupError, Modal, Spinner, initials, useToast } from '../../components/ui'
+import { Alert, Field, GroupError, Modal, Spinner, initials, useToast } from '../../components/ui'
 import { clean, email as vEmail, focusFirstError, isValid, number, personName, type Errors } from '../../lib/validate'
 import { IconCheck, IconChevronRight, IconPlus, IconX } from '../../components/icons'
+import { TimeOff } from '../../components/TimeOff'
 
 interface Invite { email: string; role: Role; is_barber: boolean; full_name: string | null }
 const ROLE_LABEL: Record<Role, string> = { admin: 'Administrador', barber: 'Barbero', receptionist: 'Recepcionista', client: 'Cliente' }
@@ -110,7 +111,7 @@ export default function Team() {
 
 function EditModal({ p, onClose, onSaved }: { p: Profile; onClose: () => void; onSaved: () => void }) {
   const toast = useToast()
-  const [tab, setTab] = useState<'perfil' | 'horario' | 'servicios' | 'pago'>('perfil')
+  const [tab, setTab] = useState<'perfil' | 'horario' | 'libres' | 'servicios' | 'pago'>('perfil')
   const [name, setName] = useState(p.full_name)
   const { profile: me } = useAuth()
   const isMe = me?.id === p.id // nadie se quita a sí mismo el acceso de administrador
@@ -135,9 +136,9 @@ function EditModal({ p, onClose, onSaved }: { p: Profile; onClose: () => void; o
   return (
     <Modal title={p.full_name || 'Persona'} onClose={onClose}>
       <div className="seg" role="tablist" aria-label="Sección">
-        {(['perfil', ...(cuts || role === 'barber' ? ['horario', 'servicios', 'pago'] : [])] as const).map((t) => (
+        {(['perfil', ...(cuts || role === 'barber' ? ['horario', 'libres', 'servicios', 'pago'] : [])] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className="chip" onClick={() => setTab(t as typeof tab)}>
-            {{ perfil: 'Perfil', horario: 'Horario', servicios: 'Servicios y precios', pago: 'Forma de pago' }[t as typeof tab]}
+            {{ perfil: 'Perfil', horario: 'Horario', libres: 'Días libres', servicios: 'Servicios y precios', pago: 'Forma de pago' }[t as typeof tab]}
           </button>
         ))}
       </div>
@@ -161,6 +162,7 @@ function EditModal({ p, onClose, onSaved }: { p: Profile; onClose: () => void; o
         </div>
       )}
       {tab === 'horario' && <Hours barberId={p.id} />}
+      {tab === 'libres' && <TimeOff barberId={p.id} />}
       {tab === 'servicios' && <Overrides barberId={p.id} />}
       {tab === 'pago' && <PayForm p={p} onSaved={onSaved} />}
     </Modal>
@@ -248,19 +250,22 @@ function Hours({ barberId }: { barberId: string }) {
     })
     setRowErrors(errs)
     if (Object.keys(errs).length) { toast('Hay horarios por corregir', true); return focusFirstError() }
-    const del = await supabase.from('working_hours').delete().eq('barber_id', barberId)
-    if (del.error) return toast(errMsg(del.error), true)
-    if (rows.length) {
-      const ins = await supabase.from('working_hours').insert(rows.map((r) => ({ barber_id: barberId, weekday: r.weekday, start_time: r.start, end_time: r.end })))
-      if (ins.error) return toast(errMsg(ins.error), true)
-    }
-    toast('Horario guardado')
+    // Se guarda todo de una vez: si algo falla, el horario anterior queda intacto
+    const { error } = await supabase.rpc('set_working_hours', { p_barber: barberId, p_rows: rows.map((r) => ({ weekday: r.weekday, start: r.start, end: r.end })) })
+    if (error) return toast(errMsg(error), true)
+    toast(rows.length ? 'Horario guardado' : 'Horario borrado: ya no se le puede reservar')
   }
 
   if (!rows) return <Spinner />
   return (
     <div className="stack">
       <p className="ink2 small">Para dejar un descanso, agrega dos tramos el mismo día (por ejemplo 09:00 a 13:00 y 15:00 a 19:00). Un día sin tramos es día libre.</p>
+      <div className="seg" aria-label="Atajos">
+        <button type="button" className="chip" onClick={() => setRows([1, 2, 3, 4, 5, 6].map((d) => ({ weekday: d, start: '09:00', end: '19:00' })))}>Lun a sáb, 9 a 19</button>
+        <button type="button" className="chip" onClick={() => setRows([1, 2, 3, 4, 5, 6].flatMap((d) => [{ weekday: d, start: '09:00', end: '13:00' }, { weekday: d, start: '15:00', end: '20:00' }]))}>Lun a sáb con almuerzo</button>
+        <button type="button" className="chip" onClick={() => setRows([1, 2, 3, 4, 5].map((d) => ({ weekday: d, start: '09:00', end: '19:00' })).concat([{ weekday: 6, start: '09:00', end: '14:00' }]))}>Lun a vie + sáb mañana</button>
+      </div>
+      {rows.length === 0 && <Alert tone="warn">Sin horario no se le puede reservar. Usa un atajo o agrega tramos y toca Guardar.</Alert>}
       <div className="list">
         {WEEK_ORDER.map((d) => {
           const mine = rows.map((r, i) => ({ r, i })).filter((x) => x.r.weekday === d)

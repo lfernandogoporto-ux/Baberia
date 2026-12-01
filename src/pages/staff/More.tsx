@@ -4,7 +4,8 @@ import { useAuth } from '../../lib/auth'
 import { enableStaffPush, pushSupported } from '../../lib/push'
 import { Modal, useToast } from '../../components/ui'
 import { QR } from '../../components/qr'
-import { IconBell, IconBox, IconChart, IconChevronRight, IconImage, IconPeople, IconPin, IconQr, IconShop, IconTv, IconUser } from '../../components/icons'
+import { TimeOff } from '../../components/TimeOff'
+import { IconBell, IconBox, IconCalendar, IconChart, IconChevronRight, IconImage, IconPeople, IconPin, IconQr, IconShop, IconTv, IconUser } from '../../components/icons'
 import { errMsg } from '../../lib/supabase'
 
 function Row({ to, href, onClick, Icon, title, sub }: { to?: string; href?: string; onClick?: () => void; Icon: ComponentType<{ size?: number }>; title: string; sub: string }) {
@@ -24,6 +25,7 @@ export default function More() {
   const { isAdmin, profile, settings } = useAuth()
   const toast = useToast()
   const [qrs, setQrs] = useState(false)
+  const [off, setOff] = useState(false)
   const origin = window.location.origin
   const cuts = !!profile?.is_barber
 
@@ -44,14 +46,16 @@ export default function More() {
         {isAdmin && <Row to="/app/ingresos" Icon={IconChart} title="Ingresos y reportes" sub="Por día, mes y año, y quién gana más" />}
         {isAdmin && <Row to="/app/equipo" Icon={IconPeople} title="Equipo" sub="Invitar, horarios, precios por barbero y forma de pago" />}
         {isAdmin && <Row to="/app/negocio" Icon={IconShop} title="Mi negocio" sub="Servicios, QR de pago, fidelidad, fila y ubicación" />}
+        {cuts && <Row onClick={() => setOff(true)} Icon={IconCalendar} title="Mis días libres" sub="Vacaciones, trámites o unas horas: bloquea tus reservas" />}
         <Row to="/app/inventario" Icon={IconBox} title="Inventario" sub="Productos, ventas, compras y lo que se está acabando" />
-        {(settings?.attendance_enabled || isAdmin) && <Row to="/app/asistencia" Icon={IconPin} title="Asistencia" sub="Marcar llegada y salida en el local" />}
+        {(settings?.attendance_enabled || isAdmin) && <Row to="/app/asistencia" Icon={IconPin} title="Asistencia" sub={isAdmin ? "Llegadas, tardanzas, faltas, reporte del mes y QR" : "Marcar llegada y salida, y ver tus días"} />}
         {(cuts || isAdmin) && <Row to="/app/galeria" Icon={IconImage} title="Galería de trabajos" sub="Fotos de cortes que ven los clientes al reservar" />}
         <Row href={`${origin}/pantalla`} Icon={IconTv} title="Pantalla del local" sub="Ábrela en una TV: muestra la fila y quién sigue" />
         <Row onClick={() => setQrs(true)} Icon={IconQr} title="Códigos QR para imprimir" sub="Para reservar y para anotarse en la fila" />
-        {pushSupported() && <Row onClick={() => void enablePush()} Icon={IconBell} title="Recordatorios en este celular" sub={`Te avisa ${settings?.reminder_minutes ?? 30} min antes de cada cita`} />}
+        {pushSupported() && <Row onClick={() => void enablePush()} Icon={IconBell} title="Recordatorios en este celular" sub={`Te avisa ${settings?.staff_reminder_minutes ?? 15} min antes de cada cita y de reservas nuevas o canceladas`} />}
       </div>
 
+      {off && profile && <Modal title="Mis días libres" onClose={() => setOff(false)}><TimeOff barberId={profile.id} /></Modal>}
       {qrs && (
         <Modal title="Códigos QR" onClose={() => setQrs(false)}>
           <div className="row wrap" style={{ justifyContent: 'space-around', gap: 24 }}>

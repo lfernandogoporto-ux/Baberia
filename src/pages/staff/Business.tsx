@@ -112,7 +112,7 @@ function SettingsForm() {
   const RULES: [keyof Settings, number, number, string][] = [
     ['slot_step_minutes', 5, 60, 'Cada cuántos minutos'], ['buffer_minutes', 0, 60, 'La pausa'], ['hold_minutes', 1, 30, 'El tiempo para confirmar'],
     ['min_notice_minutes', 0, 1440, 'La anticipación'], ['cancel_limit_minutes', 0, 2880, 'El límite para cancelar'],
-    ['max_days_ahead', 1, 180, 'Los días para reservar'], ['reminder_minutes', 5, 1440, 'El recordatorio'], ['no_show_warning_threshold', 1, 20, 'Las faltas'],
+    ['max_days_ahead', 1, 180, 'Los días para reservar'], ['reminder_minutes', 5, 1440, 'El recordatorio al cliente'], ['staff_reminder_minutes', 5, 1440, 'El recordatorio al barbero'], ['no_show_warning_threshold', 1, 20, 'Las faltas'],
   ]
 
   const save = async () => {
@@ -157,7 +157,7 @@ function SettingsForm() {
     const { error } = await supabase.from('shop_settings').update({
       name: s.name, address: s.address, slot_step_minutes: s.slot_step_minutes, buffer_minutes: s.buffer_minutes,
       hold_minutes: s.hold_minutes, min_notice_minutes: s.min_notice_minutes, cancel_limit_minutes: s.cancel_limit_minutes,
-      reminder_minutes: s.reminder_minutes, max_days_ahead: s.max_days_ahead, no_show_warning_threshold: s.no_show_warning_threshold,
+      reminder_minutes: s.reminder_minutes, staff_reminder_minutes: s.staff_reminder_minutes, notify_staff_bookings: s.notify_staff_bookings, max_days_ahead: s.max_days_ahead, no_show_warning_threshold: s.no_show_warning_threshold,
       allow_barber_qr: s.allow_barber_qr, updated_at: new Date().toISOString(),
       latitude: s.latitude, longitude: s.longitude, checkin_radius_m: s.checkin_radius_m,
       attendance_enabled: s.attendance_enabled, queue_enabled: s.queue_enabled,
@@ -256,9 +256,25 @@ function SettingsForm() {
           {num('max_days_ahead', 'Reservar hasta (días)')}
         </div>
         <div className="row wrap" style={{ alignItems: 'flex-start' }}>
-          {num('reminder_minutes', 'Recordatorio (min antes)')}
           {num('no_show_warning_threshold', 'Avisar tras (faltas)')}
         </div>
+      </section>
+
+      <section className="panel stack">
+        <h2>Recordatorios en el celular</h2>
+        <p className="ink2 small">Llegan como notificación, aunque la app esté cerrada. El cliente los activa al reservar; cada barbero, una vez en su celular.</p>
+        <div className="row wrap" style={{ alignItems: 'flex-start' }}>
+          {num('reminder_minutes', 'Al cliente (min antes de su cita)', 'Ej.: 30 o 60.')}
+          {num('staff_reminder_minutes', 'Al barbero (min antes de la cita)', 'Ej.: 10 o 15.')}
+        </div>
+        <div className="seg" aria-label="Atajos para el cliente">
+          {[15, 30, 60, 120].map((m) => <button key={m} type="button" className={`chip ${s.reminder_minutes === m ? 'on' : ''}`} onClick={() => setS({ ...s, reminder_minutes: m })}>Cliente: {m < 60 ? `${m} min` : `${m / 60} h`}</button>)}
+        </div>
+        <div className="seg" aria-label="Atajos para el barbero">
+          {[10, 15, 30].map((m) => <button key={m} type="button" className={`chip ${s.staff_reminder_minutes === m ? 'on' : ''}`} onClick={() => setS({ ...s, staff_reminder_minutes: m })}>Barbero: {m} min</button>)}
+        </div>
+        <label className="check-row"><input type="checkbox" checked={s.notify_staff_bookings} onChange={(e) => setS({ ...s, notify_staff_bookings: e.target.checked })} />Avisar al barbero cuando le hacen una reserva nueva o se la cancelan</label>
+        <p className="muted small">En iPhone, los avisos funcionan si la app está agregada a la pantalla de inicio (Compartir → Agregar a inicio).</p>
       </section>
 
       <section className="panel stack">
@@ -302,7 +318,7 @@ function SettingsForm() {
 
       <section className="panel stack">
         <h2>Asistencia del equipo</h2>
-        <label className="check-row"><input type="checkbox" checked={s.attendance_enabled} onChange={(e) => setS({ ...s, attendance_enabled: e.target.checked })} />Marcar llegada y salida con la ubicación del celular</label>
+        <label className="check-row"><input type="checkbox" checked={s.attendance_enabled} onChange={(e) => setS({ ...s, attendance_enabled: e.target.checked })} />Activar el control de llegada y salida del equipo</label>
         {s.attendance_enabled && (
           <>
             <p className="ink2 small">
@@ -314,6 +330,7 @@ function SettingsForm() {
             </div>
             {num('checkin_radius_m', 'Radio permitido (metros)', 'Entre 50 y 150 m funciona bien. El GPS del celular puede fallar unos 20 m.')}
             <p className="muted small">Avisa al equipo que la app guarda la distancia al local cuando marcan; no sigue su ubicación en otro momento.</p>
+            <p className="small ink2">Cómo marcan (QR en pantalla, QR impreso o solo ubicación), la tolerancia y los reportes están en <a href="/app/asistencia">Asistencia</a>.</p>
           </>
         )}
       </section>

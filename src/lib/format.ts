@@ -47,6 +47,9 @@ export const normPhone = (p: string) => {
 export const hhmm = (t: string) => t.slice(0, 5)
 export const isoDate = (y: number, m: number, d: number) => `${y}-${pad(m)}-${pad(d)}`
 
+/** Primera letra en mayúscula ("lunes, 30 de noviembre" → "Lunes, 30 de noviembre") */
+export const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+
 export const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 // Orden para mostrar: lunes a domingo
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]

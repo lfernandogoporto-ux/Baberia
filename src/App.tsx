@@ -12,6 +12,7 @@ const Account = lazy(() => import('./pages/Account'))
 const Profile = lazy(() => import('./pages/Profile'))
 const Card = lazy(() => import('./pages/Card'))
 const Display = lazy(() => import('./pages/Display'))
+const Mark = lazy(() => import('./pages/Mark'))
 const QueueJoin = lazy(() => import('./pages/Queue').then((m) => ({ default: m.QueueJoin })))
 const QueueStatus = lazy(() => import('./pages/Queue').then((m) => ({ default: m.QueueStatus })))
 const StaffLayout = lazy(() => import('./pages/staff/StaffLayout'))
@@ -44,6 +45,7 @@ export default function App() {
       <Route path="/fila" element={<QueueJoin />} />
       <Route path="/fila/:id" element={<QueueStatus />} />
       <Route path="/pantalla" element={<Display />} />
+      <Route path="/marcar" element={<Mark />} />
       <Route path="/tarjeta/:token" element={<Card />} />
       <Route path="/cuenta" element={<Account />} />
       <Route path="/perfil" element={<Profile />} />

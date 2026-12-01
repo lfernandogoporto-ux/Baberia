@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase, publicUrl } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import type { Barber } from '../lib/types'
-import { WEEKDAYS, WEEK_ORDER, dateTimeLabel, hhmm, mins, money } from '../lib/format'
+import { WEEKDAYS, WEEK_ORDER, dateTimeLabel, hhmm, mins, money, todayStr } from '../lib/format'
 import { initials } from '../components/ui'
 import { SiteFooter, SiteHeader } from '../components/site'
 import {
@@ -279,7 +279,7 @@ export default function Home() {
                 <table className="hours2"><tbody>
                   {WEEK_ORDER.map((d) => {
                     const w = shop.week.find((x) => x.weekday === d)
-                    const today = new Date().getDay() === d
+                    const today = new Date(`${todayStr()}T12:00:00Z`).getUTCDay() === d // día de hoy en Bolivia
                     return <tr key={d} className={today ? 'today' : ''}><th scope="row">{WEEKDAYS[d]}{today && <span className="badge teal" style={{ marginLeft: 8 }}>Hoy</span>}</th><td className="num">{w ? `${hhmm(w.open)} – ${hhmm(w.close)}` : 'Cerrado'}</td></tr>
                   })}
                 </tbody></table>
